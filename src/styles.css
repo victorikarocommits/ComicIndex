@@ -674,3 +674,13 @@ button { font: inherit; cursor: pointer; }
   .bottom-nav-item.active { color: #fff; }
   .footer { display: none; }
 }
+
+@media (max-width: 760px) {
+  .hero { min-height: 0; }
+  .hero-poster { display: none; }
+  .hero-content { padding: 6.5rem 0 2.2rem; }
+  .hero-blurb { max-width: 100%; }
+  .filters-bar.overlap { margin-top: 0; }
+  .filters-bar { flex-wrap: wrap; gap: 0.5rem; }
+  .filters-bar select { flex: 1 1 44%; min-width: 0; }
+}
