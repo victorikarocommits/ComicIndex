@@ -206,6 +206,13 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
   };
 
   const [fullPage, setFullPage] = useState(false);
+  const [showControls, setShowControls] = useState(false);
+  const controlsTimer = useRef(null);
+  const pokeControls = () => {
+    setShowControls(true);
+    clearTimeout(controlsTimer.current);
+    controlsTimer.current = setTimeout(() => setShowControls(false), 3000);
+  };
   const toggleFullscreen = async () => {
     // Celular: página ocupando a tela toda. Tenta fullscreen nativo e,
     // se o navegador não deixar, usa o modo página cheia do próprio leitor.
@@ -291,7 +298,7 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
   const visiblePages = double ? pages.slice(page, page + 2) : pages.slice(page, page + 1);
 
   return (
-    <div className={`reader${fullPage ? ' reader-full' : ''}`} ref={rootRef} role="dialog" aria-modal="true" aria-label={`Lendo ${comic.title}`}>
+    <div className={`reader${fullPage ? ' reader-full' : ''}${showControls ? ' show-controls' : ''}`} ref={rootRef} role="dialog" aria-modal="true" aria-label={`Lendo ${comic.title}`}>
       <header className="reader-bar">
         <button type="button" className="reader-btn" onClick={onClose}>← Voltar</button>
         <div className="reader-title">
@@ -358,6 +365,7 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
         <>
           <div
             className="reader-stage"
+            onClick={(e) => { if (fullPage && e.target.closest('.book')) pokeControls(); }}
             onWheel={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
               const cx = e.clientX - rect.left - rect.width / 2;

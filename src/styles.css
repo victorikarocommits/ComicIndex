@@ -715,8 +715,10 @@ button { font: inherit; cursor: pointer; }
 .reader-full:hover .reader-bar, .reader-full:hover .reader-footer,
 .reader:fullscreen:focus-within .reader-bar, .reader:fullscreen:focus-within .reader-footer { opacity: 1; }
 @media (hover: none) {
-  .reader:fullscreen .reader-bar, .reader:fullscreen .reader-footer,
-  .reader-full .reader-bar, .reader-full .reader-footer { opacity: .92; }
+  .reader-full .reader-bar, .reader-full .reader-footer { opacity: 0; pointer-events: none; }
+  .reader-full.show-controls .reader-bar, .reader-full.show-controls .reader-footer { opacity: .95; pointer-events: auto; }
+  .reader-full .page-nav { opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .reader-full.show-controls .page-nav { opacity: 1; pointer-events: auto; }
 }
 .reader-full { position: fixed; inset: 0; z-index: 200; }
 
