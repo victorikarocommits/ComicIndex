@@ -1275,6 +1275,25 @@ export default function App() {
         </>
       )}
 
+      <nav className="bottom-nav" aria-label="Seções">
+        {[
+          ['inicio', '⌂', 'Início'],
+          ['continuar-lendo', '▶', 'Continuar'],
+          ['sagas', '✦', 'Sagas'],
+          ['franquias', '▦', 'Franquias'],
+          ['minha-lista', '+', 'Minha lista'],
+        ].map(([id, icon, label]) => (
+          <button
+            key={id}
+            type="button"
+            className={view === id && !selected ? 'bottom-nav-item active' : 'bottom-nav-item'}
+            onClick={() => goView(id)}
+          >
+            <span aria-hidden="true">{icon}</span>
+            {label}
+          </button>
+        ))}
+      </nav>
       <footer className="footer">
         <p>
           ComicIndex é um projeto de fã, sem afiliação com a Marvel ou a Disney. Capas, títulos e links

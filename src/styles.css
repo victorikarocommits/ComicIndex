@@ -636,3 +636,41 @@ button { font: inherit; cursor: pointer; }
   animation: hero-rise 0.7s ease both;
 }
 @media (max-width: 900px) { .hero-poster { display: none; } }
+
+/* ---------- Mobile estilo app Disney+ ---------- */
+.bottom-nav { display: none; }
+@media (max-width: 760px) {
+  body { padding-bottom: 4.4rem; }
+  .topnav { padding: 0.7rem 1rem; gap: 0.8rem; }
+  .topnav-links { display: none; }
+  .logo { font-size: 1.15rem; }
+  .hero { min-height: 62vh; }
+  .hero-content { padding: 6rem 0 3.2rem; width: calc(100% - 2rem); }
+  .hero-content h1 { font-size: clamp(2.1rem, 11vw, 3rem); }
+  .hero-poster { display: block; right: 1rem; bottom: 5.2rem; height: 34vh; opacity: 0.92; }
+  .hero-dots { bottom: 1.1rem; right: 1rem; }
+  .content { padding-left: 1rem; padding-right: 1rem; }
+  .tile { flex-basis: 128px; }
+  .tile-grid { grid-template-columns: repeat(3, 1fr); gap: 0.55rem; }
+  .tile-info strong { font-size: 0.78rem; }
+  .tile-info small { font-size: 0.68rem; }
+  .row-head h2 { font-size: 1.05rem; }
+  .brand-row { grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
+  .brand-tile { aspect-ratio: 16 / 6; }
+  .bottom-nav {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    position: fixed; inset: auto 0 0 0; z-index: 50;
+    background: rgba(4, 7, 20, 0.97);
+    border-top: 1px solid rgba(249,249,249,.14);
+    padding: 0.45rem 0 calc(0.45rem + env(safe-area-inset-bottom));
+    backdrop-filter: blur(12px);
+  }
+  .bottom-nav-item {
+    background: none; border: 0; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; gap: 0.12rem;
+    font-size: 0.66rem; font-weight: 700; padding: 0.2rem 0;
+  }
+  .bottom-nav-item span { font-size: 1.15rem; line-height: 1; }
+  .bottom-nav-item.active { color: #fff; }
+  .footer { display: none; }
+}
