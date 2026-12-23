@@ -126,9 +126,12 @@ export async function downloadDriveFile(file) {
 export async function loadDefaultLink() {
   try {
     if (Object.keys(loadDriveLinks()).length) return null;
-    const res = await fetch('/vinculo.b64', { cache: 'no-store' });
-    if (!res.ok) return null;
-    const bytes = Uint8Array.from(atob((await res.text()).trim()), (c) => c.charCodeAt(0));
+    const parts = await Promise.all([1, 2, 3, 4].map(async (i) => {
+      const res = await fetch(`/vinculo-${i}.b64`, { cache: 'no-store' });
+      return res.ok ? (await res.text()).trim() : '';
+    }));
+    if (parts.some((part) => !part)) return null;
+    const bytes = Uint8Array.from(atob(parts.join('')), (c) => c.charCodeAt(0));
     const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
     const payload = JSON.parse(text);
     if (payload.app !== 'comicindex' || !payload.links || !Object.keys(payload.links).length) return null;
