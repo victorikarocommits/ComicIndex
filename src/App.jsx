@@ -93,7 +93,7 @@ function WideTile({ comic, onOpen }) {
   );
 }
 
-function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, cloudIds, cloudSynced, emptyNote, emptyLink, featured, wide }) {
+function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, cloudIds, cloudSynced, emptyNote, emptyLink, featured, wide, grid }) {
   const trackRef = useRef(null);
   const [expanded, setExpanded] = useState(false);
   const scroll = (dir) => {
@@ -119,11 +119,11 @@ function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, cloudId
           {emptyNote}{' '}
           {emptyLink && <a href={emptyLink} target="_blank" rel="noreferrer">Procurar no Timeline Comics</a>}
         </p>
-      ) : expanded ? (
-        <div className="tile-grid">
-          {comics.map((comic) => (
-            <Tile key={comic.id} comic={comic} onOpen={onOpen} saved={savedIds.has(comic.id)} inList={myList.has(comic.id)} inCloud={cloudIds?.has(comic.id)} cloudSynced={cloudSynced} />
-          ))}
+      ) : expanded || grid ? (
+        <div className={wide ? 'wide-grid' : 'tile-grid'}>
+          {comics.map((comic) => (wide
+            ? <WideTile key={comic.id} comic={comic} onOpen={onOpen} />
+            : <Tile key={comic.id} comic={comic} onOpen={onOpen} saved={savedIds.has(comic.id)} inList={myList.has(comic.id)} inCloud={cloudIds?.has(comic.id)} cloudSynced={cloudSynced} />))}
         </div>
       ) : (
         <div className="row-wrap">
@@ -1054,7 +1054,7 @@ export default function App() {
       const comics = query
         ? [...ordered.filter((c) => cloudIds.has(c.id)), ...ordered.filter((c) => !cloudIds.has(c.id))]
         : ordered;
-      return [{ key: 'busca', title: 'Resultados', comics }];
+      return [{ key: 'busca', title: 'Resultados', comics, wide: true, grid: true }];
     }
     if (view === 'inicio') {
       const complete = sortComics(state.comics.filter((c) => c.status === 'complete' && c.cover), 'ano-desc').slice(0, 40);

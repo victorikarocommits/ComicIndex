@@ -719,3 +719,7 @@ button { font: inherit; cursor: pointer; }
   .reader-full .reader-bar, .reader-full .reader-footer { opacity: .92; }
 }
 .reader-full { position: fixed; inset: 0; z-index: 200; }
+
+.wide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.4rem 1rem; }
+.wide-grid .wide-tile { flex: none; }
+@media (max-width: 760px) { .wide-grid { grid-template-columns: 1fr 1fr; gap: 1rem .6rem; } }
