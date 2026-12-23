@@ -28,7 +28,7 @@ function sortComics(comics, sort) {
   return [...comics].sort(byYear);
 }
 
-function Tile({ comic, onOpen, saved, inList, inCloud }) {
+function Tile({ comic, onOpen, saved, inList, inCloud, cloudSynced }) {
   const [failed, setFailed] = useState(false);
   return (
     <a
@@ -53,15 +53,21 @@ function Tile({ comic, onOpen, saved, inList, inCloud }) {
           {comic.brTitle ? ` · ${comic.brTitle}` : ''}
         </small>
       </span>
-      {inCloud && <span className="tile-badge cloud">☁ Disponível no ComicIndex</span>}
-      {!inCloud && saved && <span className="tile-badge saved">▶ na biblioteca</span>}
-      {!inCloud && !saved && comic.status === 'complete' && <span className="tile-badge">Completo</span>}
+      {inCloud
+        ? <span className="tile-badge cloud">☁ Disponível no ComicIndex</span>
+        : cloudSynced
+          ? <span className="tile-badge timeline">Timeline</span>
+          : saved
+            ? <span className="tile-badge saved">▶ na biblioteca</span>
+            : comic.status === 'complete'
+              ? <span className="tile-badge">Completo</span>
+              : null}
       {inList && <span className="tile-badge list">✓</span>}
     </a>
   );
 }
 
-function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, cloudIds, emptyNote, emptyLink }) {
+function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, cloudIds, cloudSynced, emptyNote, emptyLink }) {
   const trackRef = useRef(null);
   const [expanded, setExpanded] = useState(false);
   const scroll = (dir) => {
@@ -90,7 +96,7 @@ function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, cloudId
       ) : expanded ? (
         <div className="tile-grid">
           {comics.map((comic) => (
-            <Tile key={comic.id} comic={comic} onOpen={onOpen} saved={savedIds.has(comic.id)} inList={myList.has(comic.id)} inCloud={cloudIds?.has(comic.id)} />
+            <Tile key={comic.id} comic={comic} onOpen={onOpen} saved={savedIds.has(comic.id)} inList={myList.has(comic.id)} inCloud={cloudIds?.has(comic.id)} cloudSynced={cloudSynced} />
           ))}
         </div>
       ) : (
@@ -98,7 +104,7 @@ function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, cloudId
           <button type="button" className="row-arrow left" onClick={() => scroll(-1)} aria-label={`Voltar em ${title}`}>‹</button>
           <div className="row-track" ref={trackRef}>
             {comics.map((comic) => (
-              <Tile key={comic.id} comic={comic} onOpen={onOpen} saved={savedIds.has(comic.id)} inList={myList.has(comic.id)} inCloud={cloudIds?.has(comic.id)} />
+              <Tile key={comic.id} comic={comic} onOpen={onOpen} saved={savedIds.has(comic.id)} inList={myList.has(comic.id)} inCloud={cloudIds?.has(comic.id)} cloudSynced={cloudSynced} />
             ))}
           </div>
           <button type="button" className="row-arrow right" onClick={() => scroll(1)} aria-label={`Avançar em ${title}`}>›</button>
@@ -171,6 +177,7 @@ function CloudSync({ comics, onSynced }) {
       }
       saveDriveLinks(links);
       saveCloudComicIds(matchedComics);
+      localStorage.setItem('comicindex:cloud-synced', '1');
       onSynced?.(matchedComics);
       setFeedback(
         `${files.length} arquivo(s) na pasta · ${linked} episódio(s) vinculado(s) em ${matchedComics.size} quadrinho(s) — eles ganharam a tag "☁ Disponível no ComicIndex".`
@@ -522,7 +529,7 @@ function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
   );
 }
 
-function Detail({ comic, related, onBack, onOpen, onRead, onReadEpisode, saved, savedIds, inList, onToggleList, onLibraryChange }) {
+function Detail({ comic, related, onBack, onOpen, onRead, onReadEpisode, saved, savedIds, inList, onToggleList, onLibraryChange, inCloud, cloudSynced }) {
   const saga = SAGAS.find((s) => comic.sagas.includes(s.name));
   const [shared, setShared] = useState('');
   const share = async () => {
@@ -557,6 +564,11 @@ function Detail({ comic, related, onBack, onOpen, onRead, onReadEpisode, saved, 
             : <div className="detail-poster tile-fallback">{comic.title.slice(0, 2).toUpperCase()}</div>}
           <div className="detail-info">
             <p className="hero-kicker">{comic.franchise}{saga ? ` · ${saga.name}` : ''}</p>
+            {inCloud
+              ? <p><span className="detail-tag cloud">☁ Disponível no ComicIndex</span></p>
+              : cloudSynced
+                ? <p><span className="detail-tag timeline">Timeline</span></p>
+                : null}
             <h1>{comic.title}</h1>
             {comic.brTitle && <p className="detail-br">No Brasil: <strong>{comic.brTitle}</strong></p>}
             <p className="hero-meta">
@@ -614,6 +626,7 @@ export default function App() {
   const [reading, setReading] = useState(null);
   const [savedIds, setSavedIds] = useState(new Set());
   const [cloudIds, setCloudIds] = useState(() => loadCloudComicIds());
+  const [cloudSynced, setCloudSynced] = useState(() => localStorage.getItem('comicindex:cloud-synced') === '1' || loadCloudComicIds().size > 0);
   const [myList, setMyList] = useState(() => loadMyList());
   const [scrolled, setScrolled] = useState(false);
 
@@ -850,6 +863,8 @@ export default function App() {
           saved={savedIds.has(selected.id)}
           savedIds={savedIds}
           onLibraryChange={refreshLibrary}
+          inCloud={cloudIds.has(selected.id)}
+          cloudSynced={cloudSynced}
           inList={myList.has(selected.id)}
           onToggleList={toggleList}
         />
@@ -891,7 +906,7 @@ export default function App() {
 
           <main className="content">
             {!state.loading && !state.error && (
-              <CloudSync comics={state.comics} onSynced={setCloudIds} />
+              <CloudSync comics={state.comics} onSynced={(ids) => { setCloudIds(ids); setCloudSynced(true); }} />
             )}
             {state.loading && (
               <div className="loading">
@@ -927,6 +942,7 @@ export default function App() {
                 savedIds={savedIds}
                 myList={myList}
                 cloudIds={cloudIds}
+                cloudSynced={cloudSynced}
               />
             ))}
           </main>

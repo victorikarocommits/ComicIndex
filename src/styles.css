@@ -518,3 +518,10 @@ button { font: inherit; cursor: pointer; }
   border: 1px solid var(--line); border-radius: 0.8rem;
   padding: 1rem 1.1rem; margin-bottom: 1.6rem;
 }
+.tile-badge.timeline { background: rgba(37, 42, 61, 0.92); color: #c9d4f2; }
+.detail-tag {
+  display: inline-block; font-size: 0.78rem; font-weight: 800;
+  padding: 0.32rem 0.8rem; border-radius: 999px; border: 1px solid var(--line);
+}
+.detail-tag.cloud { background: var(--green); color: #06281a; border-color: var(--green); }
+.detail-tag.timeline { background: rgba(37, 42, 61, 0.92); color: #c9d4f2; }
