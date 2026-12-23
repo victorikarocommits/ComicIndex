@@ -123,6 +123,42 @@ function CloudSync({ comics, onSynced }) {
   const [open, setOpen] = useState(false);
   const cloudCount = loadCloudComicIds().size;
 
+  const exportLink = () => {
+    const payload = {
+      app: 'comicindex',
+      version: 1,
+      folder: getDriveFolder(),
+      links: loadDriveLinks(),
+      cloudIds: [...loadCloudComicIds()],
+    };
+    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'comicindex-vinculo.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    setFeedback('Arquivo de vínculo baixado. Manda ele pra outra pessoa importar aqui no painel "Minha nuvem" — ela só precisa conectar o Drive dela (com a pasta compartilhada com o e-mail dela) e ler.');
+  };
+
+  const importLink = async (fileList) => {
+    const file = fileList?.[0];
+    if (!file) return;
+    try {
+      const payload = JSON.parse(await file.text());
+      if (payload.app !== 'comicindex' || !payload.links) throw new Error('Esse arquivo não é um vínculo do ComicIndex.');
+      saveDriveLinks(payload.links);
+      const ids = new Set(payload.cloudIds || []);
+      saveCloudComicIds(ids);
+      if (payload.folder) { setDriveFolder(payload.folder); setFolderInput(payload.folder); }
+      localStorage.setItem('comicindex:cloud-synced', '1');
+      onSynced?.(ids);
+      setFeedback(`Vínculo importado: ${Object.keys(payload.links).length} episódio(s) em ${ids.size} quadrinho(s), já com as tags. Agora conecta teu Drive pra ler — a pasta precisa estar compartilhada com o teu e-mail.`);
+    } catch (err) {
+      setFeedback(String(err?.message || err));
+    }
+  };
+
   const sync = async () => {
     const folderId = parseDriveFolderId(folderInput);
     if (!folderId) { setFeedback('Cola o link da pasta do teu Drive (drive.google.com/drive/folders/...).'); return; }
@@ -235,6 +271,13 @@ function CloudSync({ comics, onSynced }) {
             teu e-mail em <strong>Usuários de teste</strong> (sem isso dá erro 403 "app em fase de testes").
             Permissão pedida: somente leitura do teu Drive.
           </p>
+          <div className="cloud-client-row">
+            <button type="button" className="btn-ghost" onClick={exportLink}>Exportar vínculo (pra outro aparelho/pessoa)</button>
+            <label className="btn-ghost file-label">
+              Importar vínculo
+              <input type="file" accept="application/json,.json" hidden onChange={(e) => importLink(e.target.files)} />
+            </label>
+          </div>
           {feedback && <p className="share-feedback">{feedback}</p>}
         </div>
       )}
