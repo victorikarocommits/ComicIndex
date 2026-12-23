@@ -309,58 +309,59 @@ function CloudSync({ comics, onSynced }) {
         }
         return null;
       };
-      for (const file of files) {
-        let normalizedPath = normalize((file.path || file.name).replace(/\.[^.]+$/, ''));
+      const withAliases = (text) => {
+        let out = normalize(text);
         for (const [pt, en] of PT_ALIASES) {
-          if (normalizedPath.includes(pt)) normalizedPath += ` ${en}`;
+          if (` ${out} `.includes(` ${pt} `)) out += ` ${en}`;
         }
-        const fileTokens = new Set(normalizedPath.split(' '));
-        const yearMatch = (file.path || file.name).match(/\b(19\d\d|20\d\d)\b/);
-        const fileYear = yearMatch ? Number(yearMatch[1]) : null;
-        const manual = manualMatch(normalizedPath, fileYear);
+        return out;
+      };
+      for (const file of files) {
+        const segments = (file.path || file.name).replace(/\.[^.]+$/, '').split('/');
+        // Segmentos mais profundos (pasta da série + nome do arquivo) mandam;
+        // pastas-mãe genéricas ([1963 - 2013] - X-Men) pesam pouco.
+        const segmentTokens = segments.map((segment, i) => ({
+          tokens: new Set(withAliases(segment).split(' ')),
+          text: withAliases(segment),
+          weight: i === segments.length - 1 ? 3 : i === segments.length - 2 ? 4 : 1,
+        }));
+        const yearsInPath = [...(file.path || file.name).matchAll(/\b(19\d\d|20\d\d)\b/g)].map((m) => Number(m[1]));
+        const fileYear = yearsInPath.length ? yearsInPath[yearsInPath.length - 1] : null;
         let best = null;
         for (const entry of catalog) {
-          const score = Math.max(
-            entry.tokens.filter((w) => fileTokens.has(w)).length / entry.tokens.length,
-            entry.brTokens.length ? entry.brTokens.filter((w) => fileTokens.has(w)).length / entry.brTokens.length : 0,
-          );
-          const matchedWords = Math.max(
-            entry.tokens.filter((w) => fileTokens.has(w)).length,
-            entry.brTokens.filter((w) => fileTokens.has(w)).length,
-          );
-          if (score >= 0.5 && matchedWords >= Math.min(2, entry.tokens.length)) {
-            let rank = score * 100 + entry.tokens.length;
-            if (fileYear && entry.comic.year) {
-              if (entry.comic.year === fileYear) rank += 25;
-              else if (Math.abs(entry.comic.year - fileYear) <= 2) rank += 8;
+          const titleSets = [entry.tokens, entry.brTokens].filter((tokens) => tokens.length);
+          let bestScore = 0;
+          let bestMatched = 0;
+          for (const tokens of titleSets) {
+            for (const segment of segmentTokens) {
+              const matched = tokens.filter((w) => segment.tokens.has(w)).length;
+              const coverage = matched / tokens.length;
+              const exact = segment.text === tokens.join(' ') ? 0.35 : 0;
+              const score = (coverage + exact) * segment.weight;
+              if (score > bestScore) { bestScore = score; bestMatched = matched; }
             }
-            if (!best || rank > best.rank) best = { comic: entry.comic, rank };
           }
+          const needed = Math.min(2, Math.min(...titleSets.map((tokens) => tokens.length)));
+          if (bestScore < 2.2 || bestMatched < needed) continue;
+          // Título mais específico ganha do genérico (Mighty Avengers >
+          // Avengers); ano da pasta escolhe o volume certo.
+          let rank = bestScore * 100 + bestMatched * 6 + entry.tokens.length * 2;
+          if (entry.comic.year && yearsInPath.includes(entry.comic.year)) rank += 30;
+          else if (fileYear && entry.comic.year && Math.abs(entry.comic.year - fileYear) <= 2) rank += 8;
+          if (!best || rank > best.rank) best = { comic: entry.comic, rank };
         }
-        if (manual && (!best || best.rank < 80)) best = { comic: manual, rank: 1000 };
+        // Mapa manual só quando nenhum título específico casou bem, e só
+        // olhando os segmentos profundos (saga/série), não a pasta-mãe.
+        if (!best || best.rank < 260) {
+          const deepPath = segments.slice(-2).map(withAliases).join(' ');
+          const manual = manualMatch(deepPath, fileYear);
+          if (manual) best = { comic: manual, rank: 1000 };
+        }
         const numbers = (file.name.replace(/\.[^.]+$/, '').match(/\d+/g) || []).map(Number);
         const nonYear = numbers.filter((n) => n < 1939 || n > 2099);
-        // Anuais costumam ser nomeados só pelo ano (Anual #2007, 2001 O
-        // TERCEIRO HOMEM) ou sem número nenhum (Vingadores_Iniciativa_ANUAL):
-        // o ano vira o número do episódio, e anual sem número vira episódio 1.
         let episode = nonYear.length ? nonYear[0] : NaN;
         if (Number.isNaN(episode) && numbers.length) episode = numbers[0];
         if (Number.isNaN(episode) && best) episode = 1;
-        if (!best && !Number.isNaN(episode) && episode <= 2099) {
-          // Último recurso: a pasta diz a franquia (Vingadores, X-Men…),
-          // então vincula na série principal dela mais perto do ano do
-          // arquivo, em vez de deixar o arquivo órfão.
-          const franchise = franchiseFor({ title: file.path || file.name, brTitle: '' });
-          if (franchise !== 'Universo Marvel') {
-            const candidates = catalog
-              .filter((entry) => entry.comic.franchise === franchise)
-              .sort((a, b) => {
-                const yearDiff = (entry) => (fileYear && entry.comic.year ? Math.abs(entry.comic.year - fileYear) : 999);
-                return yearDiff(a) - yearDiff(b) || a.tokens.length - b.tokens.length;
-              });
-            if (candidates.length) { best = { comic: candidates[0].comic, rank: 0 }; fallbackLinked += 1; }
-          }
-        }
         if (!best || Number.isNaN(episode) || episode > 2099) {
           if (!best) noTitle += 1; else noEpisode += 1;
           unmatched.push(file.path || file.name);
@@ -377,7 +378,6 @@ function CloudSync({ comics, onSynced }) {
       onSynced?.(matchedComics);
       setFeedback(
         `${files.length} arquivo(s) na pasta · ${linked} episódio(s) vinculado(s) em ${matchedComics.size} quadrinho(s) — eles ganharam a tag "☁ Disponível no ComicIndex".`
-        + (fallbackLinked ? ` (${fallbackLinked} pela franquia da pasta)` : '')
         + (unmatched.length ? ` Sem casamento: ${unmatched.length} (${noTitle} sem título parecido, ${noEpisode} sem número de episódio). Baixa o relatório aqui embaixo e manda pro Edward. Exemplos: ${unmatched.slice(0, 3).join(', ')}…` : ''),
       );
     } catch (err) {
