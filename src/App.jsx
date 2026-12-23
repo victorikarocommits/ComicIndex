@@ -935,7 +935,7 @@ export default function App() {
       'King in Black', 'World War Hulk', 'Planet Hulk', 'Siege', 'Dark Reign',
       'Original Sin', 'Axis', 'Empyre', 'Judgment Day', 'Blood Hunt',
       'Infinity War', 'Infinity Crusade', 'Annihilation', 'Civil War II',
-      'Avengers Disassembled', 'The Children's Crusade', 'Fear Itself',
+      'Avengers Disassembled', "Avengers: The Children's Crusade", 'Fear Itself',
       'Ultimate Spider-Man', 'The Amazing Spider-Man', 'Uncanny X-Men', 'Avengers',
       'Fantastic Four', 'Daredevil', 'Wolverine', 'Deadpool', 'Venom',
       'Black Panther', 'Doctor Strange', 'Thor', 'Iron Man', 'Captain America',
