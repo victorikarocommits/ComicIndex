@@ -217,3 +217,18 @@ export async function listDriveFolderComics(folderId, { depth = 0, prefix = '', 
   })));
   return files.concat(...nested);
 }
+
+// Coleção do admin gerada da árvore de pastas do Drive: cada pasta de
+// série vira um card próprio, mesmo sem entrada no Timeline.
+export async function loadCollection() {
+  try {
+    const parts = await Promise.all([1, 2, 3, 4, 5, 6].map(async (i) => {
+      const res = await fetch(`/colecao-${i}.b64`, { cache: 'no-store' });
+      return res.ok ? (await res.text()).trim() : '';
+    }));
+    if (parts.some((part) => !part)) return [];
+    const bytes = Uint8Array.from(atob(parts.join('')), (c) => c.charCodeAt(0));
+    const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    return JSON.parse(text).entries || [];
+  } catch { return []; }
+}

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ERAS, SAGAS, franchiseFor, loadCatalog, normalize } from './lib/catalog.js';
+import { ERAS, SAGAS, enrich, franchiseFor, loadCatalog, normalize } from './lib/catalog.js';
 import { listSavedComicIds, loadAllProgress, loadMyList, saveComicFile, saveMyList } from './lib/library.js';
 import Reader from './components/Reader.jsx';
 import {
   connectDrive, getDriveClientId, getDriveFolder, listDriveFolderComics, loadCloudComicIds,
-  loadDefaultLink, loadDriveLinks, parseDriveFolderId, saveCloudComicIds, saveDriveLinks, searchDriveComics,
+  loadCollection, loadDefaultLink, loadDriveLinks, parseDriveFolderId, saveCloudComicIds, saveDriveLinks, searchDriveComics,
   setDriveClientId, setDriveFolder,
 } from './lib/drive.js';
 
@@ -896,7 +896,25 @@ export default function App() {
   const load = () => {
     setState((s) => ({ ...s, loading: true, error: '' }));
     loadCatalog()
-      .then(({ comics, source, updatedAt }) => setState({ loading: false, comics, source, updatedAt, error: '' }))
+      .then(async ({ comics, source, updatedAt }) => {
+        const entries = await loadCollection();
+        if (!entries.length) { setState({ loading: false, comics, source, updatedAt, error: '' }); return; }
+        const extra = enrich(entries.map(({ episodes, folder, ...entry }) => entry));
+        const links = { ...loadDriveLinks() };
+        const ids = new Set(loadCloudComicIds());
+        entries.forEach((entry) => {
+          ids.add(entry.id);
+          Object.entries(entry.episodes || {}).forEach(([ep, file]) => {
+            links[episodeKey(entry.id, Number(ep))] = file;
+          });
+        });
+        saveDriveLinks(links);
+        saveCloudComicIds(ids);
+        localStorage.setItem('comicindex:cloud-synced', '1');
+        setCloudIds(ids);
+        setCloudSynced(true);
+        setState({ loading: false, comics: [...comics, ...extra], source, updatedAt, error: '' });
+      })
       .catch((error) => setState({ loading: false, comics: [], source: '', updatedAt: '', error: String(error?.message || error) }));
   };
 
