@@ -237,6 +237,77 @@ function CloudSync({ comics, onSynced }) {
         ['hulk contra o mundo', 'world war hulk'], ['cerco', 'siege'], ['inferno', 'inferno'],
         ['atos de vinganca', 'acts of vengeance'], ['saga do clone', 'clone saga'],
       ];
+
+      // Mapa manual: pasta da coleção dele (nome em PT, como ele organiza)
+      // -> série/saga certa do catálogo. Feito saga por saga e série por
+      // série, porque o casamento automático por palavras erra justamente
+      // nos nomes traduzidos e nos volumes.
+      const MANUAL_MAP = [
+        // Séries principais (nome da pasta em PT -> título original)
+        ['os vingadores', 'Avengers'], ['vingadores', 'Avengers'],
+        ['novos vingadores', 'New Avengers'], ['poderosos vingadores', 'Mighty Avengers'],
+        ['vingadores secretos', 'Secret Avengers'], ['jovens vingadores', 'Young Avengers'],
+        ['vingadores a iniciativa', 'Avengers: The Initiative'], ['a iniciativa', 'Avengers: The Initiative'],
+        ['vingadores sombrios', 'Dark Avengers'], ['vingadores da costa oeste', 'West Coast Avengers'],
+        ['supremos', 'The Ultimates'], ['ultimates', 'The Ultimates'],
+        ['x men', 'X-Men'], ['fabulosos x men', 'Uncanny X-Men'], ['novos x men', 'New X-Men'],
+        ['x men legado', 'X-Men: Legacy'], ['x force', 'X-Force'], ['x factor', 'X-Factor'],
+        ['novos mutantes', 'New Mutants'], ['geracao x', 'Generation X'], ['excalibur', 'Excalibur'],
+        ['arma x', 'Weapon X'], ['wolverine', 'Wolverine'], ['deadpool', 'Deadpool'],
+        ['cable', 'Cable'], ['gambit', 'Gambit'], ['tempestade', 'Storm'], ['ciclope', 'Cyclops'],
+        ['homem aranha', 'The Amazing Spider-Man'], ['espetacular homem aranha', 'The Spectacular Spider-Man'],
+        ['teia do homem aranha', 'Web of Spider-Man'], ['homem aranha supremo', 'Ultimate Spider-Man'],
+        ['homem aranha 2099', 'Spider-Man 2099'], ['venom', 'Venom'], ['carnificina', 'Carnage'],
+        ['quarteto fantastico', 'Fantastic Four'], ['surfista prateado', 'Silver Surfer'],
+        ['coisa', 'The Thing'], ['tocha humana', 'Human Torch'], ['namor', 'Namor'],
+        ['capitao america', 'Captain America'], ['soldado invernal', 'Winter Soldier'],
+        ['falcao', 'Falcon'], ['homem de ferro', 'Iron Man'], ['maquina de combate', 'War Machine'],
+        ['thor', 'Thor'], ['loki', 'Loki'], ['hulk', 'The Incredible Hulk'],
+        ['mulher hulk', 'She-Hulk'], ['hulk vermelho', 'Red Hulk'],
+        ['demolidor', 'Daredevil'], ['justiceiro', 'The Punisher'], ['luke cage', 'Luke Cage'],
+        ['jessica jones', 'Jessica Jones'], ['punho de ferro', 'Iron Fist'],
+        ['defensores', 'The Defenders'], ['cavaleiro da lua', 'Moon Knight'], ['elektra', 'Elektra'],
+        ['doutor estranho', 'Doctor Strange'], ['motoqueiro fantasma', 'Ghost Rider'],
+        ['blade', 'Blade'], ['feiticeira escarlate', 'Scarlet Witch'], ['visao', 'Vision'],
+        ['pantera negra', 'Black Panther'], ['guardioes da galaxia', 'Guardians of the Galaxy'],
+        ['nova', 'Nova'], ['capita marvel', 'Captain Marvel'], ['ms marvel', 'Ms. Marvel'],
+        ['viuva negra', 'Black Widow'], ['gaviao arqueiro', 'Hawkeye'],
+        ['homem formiga', 'Ant-Man'], ['vespa', 'The Wasp'], ['shield', 'S.H.I.E.L.D.'],
+        ['nick fury', 'Nick Fury'], ['inumanos', 'Inhumans'], ['eternos', 'Eternals'],
+        ['conan', 'Conan the Barbarian'], ['transformers', 'Transformers'],
+        ['star wars', 'Star Wars'], ['marvel team up', 'Marvel Team-Up'],
+        ['marvel two in one', 'Marvel Two-in-One'], ['what if', 'What If'], ['e se', 'What If'],
+        ['marvel zombies', 'Marvel Zombies'], ['zumbis marvel', 'Marvel Zombies'],
+        ['1602', 'Marvel 1602'], ['marvel 1602', 'Marvel 1602'],
+      ];
+      // Sagas: nome PT, nome original e apelidos -> entrada principal da saga.
+      for (const saga of SAGAS) {
+        MANUAL_MAP.push([normalize(saga.name), saga.original, saga.year]);
+        MANUAL_MAP.push([normalize(saga.original), saga.original, saga.year]);
+        for (const alias of saga.aliases) MANUAL_MAP.push([normalize(alias), saga.original, saga.year]);
+      }
+      MANUAL_MAP.sort((a, b) => b[0].length - a[0].length);
+      const manualMatch = (normalizedPath, fileYear) => {
+        for (const [pattern, targetTitle, targetYear] of MANUAL_MAP) {
+          if (!pattern || !` ${normalizedPath} `.includes(` ${pattern} `)) continue;
+          const target = normalize(targetTitle).replace(/^the /, '');
+          const candidates = catalog.filter((entry) => {
+            const title = normalize(entry.comic.title).replace(/^the /, '');
+            return title === target || title.startsWith(`${target} `) || title.startsWith(`${target}:`);
+          });
+          if (!candidates.length) continue;
+          candidates.sort((a, b) => {
+            const exact = (entry) => (normalize(entry.comic.title).replace(/^the /, '') === target ? 0 : 1);
+            const yearDiff = (entry) => {
+              const ref = targetYear || fileYear;
+              return ref && entry.comic.year ? Math.abs(entry.comic.year - ref) : 999;
+            };
+            return exact(a) - exact(b) || yearDiff(a) - yearDiff(b);
+          });
+          return candidates[0].comic;
+        }
+        return null;
+      };
       for (const file of files) {
         let normalizedPath = normalize((file.path || file.name).replace(/\.[^.]+$/, ''));
         for (const [pt, en] of PT_ALIASES) {
@@ -245,8 +316,9 @@ function CloudSync({ comics, onSynced }) {
         const fileTokens = new Set(normalizedPath.split(' '));
         const yearMatch = (file.path || file.name).match(/\b(19\d\d|20\d\d)\b/);
         const fileYear = yearMatch ? Number(yearMatch[1]) : null;
-        let best = null;
-        for (const entry of catalog) {
+        const manual = manualMatch(normalizedPath, fileYear);
+        let best = manual ? { comic: manual, rank: 1000 } : null;
+        for (const entry of best ? [] : catalog) {
           const score = Math.max(
             entry.tokens.filter((w) => fileTokens.has(w)).length / entry.tokens.length,
             entry.brTokens.length ? entry.brTokens.filter((w) => fileTokens.has(w)).length / entry.brTokens.length : 0,
@@ -482,6 +554,12 @@ function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
   const [showCloudSetup, setShowCloudSetup] = useState(() => !getDriveClientId());
   const [cloudBusy, setCloudBusy] = useState(false);
   const linkedCount = Object.keys(driveLinks).filter((k) => k.startsWith(`${comic.id}#ep`)).length;
+  // Série longa da coleção dele: a lista de episódios cresce sozinha até o
+  // maior episódio vinculado na nuvem (ex.: X-Men com 400+ arquivos).
+  const linkedMax = Object.keys(driveLinks)
+    .filter((k) => k.startsWith(`${comic.id}#ep`))
+    .reduce((max, k) => Math.max(max, Number(k.split('#ep')[1]) || 0), 0);
+  const effectiveCount = Math.max(count, Math.min(linkedMax, 2099));
 
   const linkFromCloud = async () => {
     setCloudBusy(true);
@@ -555,7 +633,7 @@ function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
   useEffect(() => { localStorage.setItem(storageKey, String(count)); }, [count, storageKey]);
   useEffect(() => { setSeason(1); }, [comic.id]);
 
-  const seasons = Math.max(1, Math.ceil(count / EPISODES_PER_SEASON));
+  const seasons = Math.max(1, Math.ceil(effectiveCount / EPISODES_PER_SEASON));
   const currentSeason = Math.min(season, seasons);
   const start = (currentSeason - 1) * EPISODES_PER_SEASON + 1;
   const end = Math.min(count, currentSeason * EPISODES_PER_SEASON);
@@ -567,7 +645,7 @@ function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
       <header className="row-head">
         <h2>Episódios</h2>
         <span className="row-subtitle">
-          {count} {count === 1 ? 'episódio' : 'episódios'}
+          {effectiveCount} {effectiveCount === 1 ? 'episódio' : 'episódios'}
           {totalKnown ? ` · ${available}/${totalKnown} no Timeline` : comic.status === 'complete' ? ' · completo no Timeline' : ''}
           {inLibrary ? ` · ${inLibrary} na tua biblioteca` : ''}
         </span>
