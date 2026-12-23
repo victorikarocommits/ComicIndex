@@ -147,7 +147,7 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [goClose, goTo, page, step, status]);
+  }, [onClose, goTo, page, step, status]);
 
   const openFromCloud = async () => {
     if (!driveFile) return;
