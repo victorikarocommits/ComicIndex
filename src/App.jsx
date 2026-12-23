@@ -926,13 +926,34 @@ export default function App() {
   }, [state.comics]);
 
   const featured = useMemo(() => {
-    const picks = ['Civil War', 'Secret Wars', 'House of M', 'Infinity Gauntlet', 'Age of Apocalypse', 'Avengers Vs. X-Men', 'Secret Invasion', 'Fear Itself'];
+    // Destaque dinâmico: sagas hypadas, embaralhadas com semente do dia —
+    // todo dia o hero acorda com outra seleção, sem repetir a de ontem.
+    const hyped = [
+      'Civil War', 'Secret Wars', 'House of M', 'Infinity Gauntlet', 'Age of Apocalypse',
+      'Avengers Vs. X-Men', 'Secret Invasion', 'Fear Itself', 'Dark Phoenix Saga',
+      'Days of Future Past', 'Infinity', 'Secret Empire', 'War of the Realms',
+      'King in Black', 'World War Hulk', 'Planet Hulk', 'Siege', 'Dark Reign',
+      'Original Sin', 'Axis', 'Empyre', 'Judgment Day', 'Blood Hunt',
+      'Infinity War', 'Infinity Crusade', 'Annihilation', 'Civil War II',
+      'Avengers Disassembled', 'The Children's Crusade', 'Fear Itself',
+      'Ultimate Spider-Man', 'The Amazing Spider-Man', 'Uncanny X-Men', 'Avengers',
+      'Fantastic Four', 'Daredevil', 'Wolverine', 'Deadpool', 'Venom',
+      'Black Panther', 'Doctor Strange', 'Thor', 'Iron Man', 'Captain America',
+    ];
     const found = [];
-    for (const name of picks) {
+    for (const name of hyped) {
       const comic = state.comics.find((c) => c.cover && normalize(c.title) === normalize(name));
       if (comic && !found.some((f) => f.id === comic.id)) found.push(comic);
     }
-    return found.slice(0, 6);
+    const day = Math.floor(Date.now() / 86400000);
+    let seed = day * 2654435761 % 4294967296;
+    const rand = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+    const shuffled = [...found];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rand() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled.slice(0, 6);
   }, [state.comics]);
 
   const filtered = useMemo(() => {
