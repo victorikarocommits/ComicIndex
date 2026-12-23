@@ -128,7 +128,7 @@ export async function loadDefaultLink() {
     if (Object.keys(loadDriveLinks()).length) return null;
     const parts = await Promise.all([1, 2, 3, 4].map(async (i) => {
       const res = await fetch(`/vinculo-${i}.b64`, { cache: 'no-store' });
-      return res.ok ? (await res.text()).trim() : '';
+      if (!res.ok) return ''; const text = (await res.text()).trim(); return /^[A-Za-z0-9+/=]+$/.test(text) ? text : '';
     }));
     if (parts.some((part) => !part)) return null;
     const bytes = Uint8Array.from(atob(filled.join('')), (c) => c.charCodeAt(0));
@@ -224,7 +224,7 @@ export async function loadCollection() {
   try {
     const parts = await Promise.all([1, 2, 3, 4, 5, 6].map(async (i) => {
       const res = await fetch(`/colecao-${i}.b64`, { cache: 'no-store' });
-      return res.ok ? (await res.text()).trim() : '';
+      if (!res.ok) return ''; const text = (await res.text()).trim(); return /^[A-Za-z0-9+/=]+$/.test(text) ? text : '';
     }));
     const filled = parts.filter(Boolean);
     if (!filled.length) return [];

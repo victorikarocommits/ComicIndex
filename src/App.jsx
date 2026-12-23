@@ -1017,7 +1017,31 @@ export default function App() {
         else if (!comic.year || Math.floor(comic.year / 10) * 10 !== Number(decade)) return false;
       }
       if (!q) return true;
-      const haystack = normalize(`${comic.title} ${comic.brTitle || ''} ${comic.franchise} ${comic.sagas.join(' ')} ${comic.year || ''}`);
+      const aliases = [
+        ['what if', 'o que aconteceria se'], ['black widow', 'viuva negra'],
+        ['spider man', 'homem aranha'], ['avengers', 'vingadores'],
+        ['fantastic four', 'quarteto fantastico'], ['captain america', 'capitao america'],
+        ['iron man', 'homem de ferro'], ['doctor strange', 'doutor estranho'],
+        ['black panther', 'pantera negra'], ['hawkeye', 'gaviao arqueiro'],
+        ['daredevil', 'demolidor'], ['guardians of the galaxy', 'guardioes da galaxia'],
+        ['secret wars', 'guerras secretas'], ['civil war', 'guerra civil'],
+        ['house of m', 'dinastia m'], ['secret invasion', 'invasao secreta'],
+        ['fear itself', 'proprio medo'], ['dark reign', 'reinado sombrio'],
+        ['world war hulk', 'guerra mundial hulk'], ['age of apocalypse', 'era do apocalipse'],
+        ['infinity gauntlet', 'manopla do infinito'], ['dark phoenix', 'fenix negra'],
+        ['new mutants', 'novos mutantes'], ['uncanny x men', 'fabulosos x men'],
+        ['mighty avengers', 'poderosos vingadores'], ['new avengers', 'novos vingadores'],
+        ['young avengers', 'jovens vingadores'], ['secret avengers', 'vingadores secretos'],
+        ['dark avengers', 'vingadores sombrios'], ['inhumans', 'inumanos'],
+        ['eternals', 'eternos'], ['mutant x', 'mutante x'], ['secret warriors', 'guerreiros secretos'],
+      ];
+      let extra = '';
+      const base = normalize(`${comic.title} ${comic.brTitle || ''}`);
+      for (const [en, pt] of aliases) {
+        if (base.includes(en)) extra += ` ${pt}`;
+        if (base.includes(pt)) extra += ` ${en}`;
+      }
+      const haystack = normalize(`${comic.title} ${comic.brTitle || ''} ${comic.franchise} ${comic.sagas.join(' ')} ${comic.year || ''}`) + extra;
       return q.split(' ').every((word) => haystack.includes(word));
     });
   }, [state.comics, query, status, decade, franchise]);
