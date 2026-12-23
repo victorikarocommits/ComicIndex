@@ -73,7 +73,7 @@ function Tile({ comic, onOpen, saved, inList, inCloud, cloudSynced }) {
   );
 }
 
-function WideTile({ comic, onOpen }) {
+function WideTile({ comic, onOpen, inCloud, cloudSynced }) {
   const progress = loadAllProgress()
     .filter((entry) => entry.id.split('#ep')[0] === comic.id)
     .sort((a, b) => b.at - a.at)[0];
@@ -84,6 +84,9 @@ function WideTile({ comic, onOpen }) {
     <a className="wide-tile" href={`/comic/${comic.slug}`} onClick={(e) => { e.preventDefault(); onOpen(comic); }}>
       <span className="wide-art">
         {comic.cover || comic.url ? <img src={coverSrc(comic, 800)} alt="" loading="lazy" /> : <span className="tile-fallback">{comic.title.slice(0,2).toUpperCase()}</span>}
+        {inCloud
+          ? <span className="tile-badge cloud">☁ Disponível no ComicIndex</span>
+          : cloudSynced ? <span className="tile-badge timeline">Timeline</span> : null}
         {pct > 0 && <span className="wide-progress"><span style={{ width: `${pct}%` }} /></span>}
       </span>
       {left !== null && <span className="wide-left">Restam {left} página{left === 1 ? '' : 's'}{ep ? ` · Episódio ${String(ep).padStart(3, '0')}` : ''}</span>}
@@ -122,7 +125,7 @@ function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, cloudId
       ) : expanded || grid ? (
         <div className={wide ? 'wide-grid' : 'tile-grid'}>
           {comics.map((comic) => (wide
-            ? <WideTile key={comic.id} comic={comic} onOpen={onOpen} />
+            ? <WideTile key={comic.id} comic={comic} onOpen={onOpen} inCloud={cloudIds?.has(comic.id)} cloudSynced={cloudSynced} />
             : <Tile key={comic.id} comic={comic} onOpen={onOpen} saved={savedIds.has(comic.id)} inList={myList.has(comic.id)} inCloud={cloudIds?.has(comic.id)} cloudSynced={cloudSynced} />))}
         </div>
       ) : (
@@ -130,7 +133,7 @@ function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, cloudId
           <button type="button" className="row-arrow left" onClick={() => scroll(-1)} aria-label={`Voltar em ${title}`}>‹</button>
           <div className="row-track" ref={trackRef}>
             {comics.map((comic) => (wide
-              ? <WideTile key={comic.id} comic={comic} onOpen={onOpen} />
+              ? <WideTile key={comic.id} comic={comic} onOpen={onOpen} inCloud={cloudIds?.has(comic.id)} cloudSynced={cloudSynced} />
               : <Tile key={comic.id} comic={comic} onOpen={onOpen} saved={savedIds.has(comic.id)} inList={myList.has(comic.id)} inCloud={cloudIds?.has(comic.id)} cloudSynced={cloudSynced} />))}
           </div>
           <button type="button" className="row-arrow right" onClick={() => scroll(1)} aria-label={`Avançar em ${title}`}>›</button>
