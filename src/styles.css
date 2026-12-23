@@ -203,14 +203,14 @@ button { font: inherit; cursor: pointer; }
 
 .tile-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
   gap: 0.9rem;
   padding: 0.4rem 0 0.8rem;
 }
 .tile {
   position: relative;
-  flex: 0 0 min(272px, 72vw);
-  aspect-ratio: 16 / 9;
+  flex: 0 0 min(198px, 44vw);
+  aspect-ratio: 2 / 3;
   scroll-snap-align: start;
   border: 2px solid transparent;
   border-radius: 0.65rem;
@@ -599,3 +599,28 @@ button { font: inherit; cursor: pointer; }
 .cloud-head { font-size: 0.85rem; }
 .cloud-head strong { font-size: 0.85rem; }
 .cloud-head span { color: var(--muted); }
+
+/* ---------- Disney+ atual: pôsteres verticais + marcas ---------- */
+.tile { border-radius: 0.55rem; }
+.tile:hover, .tile:focus-visible {
+  transform: scale(1.07);
+  border-color: #fff;
+  box-shadow: 0 18px 44px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.35);
+}
+.tile img { object-position: center top; }
+.brand-row {
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  gap: 0.9rem; margin: 0.4rem 0 1.6rem;
+}
+.brand-tile {
+  aspect-ratio: 16 / 7.2; border-radius: 0.55rem;
+  border: 1px solid rgba(249,249,249,.18);
+  background: linear-gradient(180deg, #2b2f3a, #1d2029);
+  color: #fff; font-weight: 900; font-style: italic;
+  font-size: clamp(0.85rem, 1.7vw, 1.35rem); letter-spacing: 0.02em;
+  display: grid; place-items: center; text-align: center; padding: 0.6rem;
+  transition: transform .2s ease, border-color .2s ease, background .2s ease;
+}
+.brand-tile:hover { transform: scale(1.045); border-color: #fff; background: linear-gradient(180deg, #3a3f4f, #232733); }
+.brand-tile.marvel { background: #e62429; font-style: normal; letter-spacing: 0.08em; }
+@media (max-width: 760px) { .brand-row { grid-template-columns: repeat(3, 1fr); } }

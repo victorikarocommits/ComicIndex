@@ -1231,6 +1231,26 @@ export default function App() {
                 </button>
               </div>
             )}
+            {view === 'inicio' && !query && (
+              <div className="brand-row" aria-label="Franquias Marvel">
+                {[
+                  ['MARVEL', 'all', 'marvel'],
+                  ['VINGADORES', 'Vingadores', ''],
+                  ['X-MEN', 'X-Men & Mutantes', ''],
+                  ['HOMEM-ARANHA', 'Homem-Aranha', ''],
+                  ['QUARTETO FANTÁSTICO', 'Quarteto Fantástico', ''],
+                ].map(([label, value, extra]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className={`brand-tile ${extra}`}
+                    onClick={() => { setFranchise(value); goView('franquias'); }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
             {rows.map((row) => (
               <Row
                 key={`${view}-${row.key}`}
