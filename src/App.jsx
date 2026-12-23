@@ -260,8 +260,13 @@ function CloudSync({ comics, onSynced }) {
         }
         const numbers = (file.name.replace(/\.[^.]+$/, '').match(/\d+/g) || []).map(Number);
         const nonYear = numbers.filter((n) => n < 1939 || n > 2099);
-        const episode = nonYear.length ? nonYear[0] : NaN;
-        if (!best || !episode || episode > 999) {
+        // Anuais costumam ser nomeados só pelo ano (Anual #2007, 2001 O
+        // TERCEIRO HOMEM) ou sem número nenhum (Vingadores_Iniciativa_ANUAL):
+        // o ano vira o número do episódio, e anual sem número vira episódio 1.
+        let episode = nonYear.length ? nonYear[0] : NaN;
+        if (!episode && numbers.length) episode = numbers[0];
+        if (!episode && /anual|annual/i.test(file.name)) episode = 1;
+        if (!best || !episode || episode > 2099) {
           unmatched.push(file.path || file.name);
           continue;
         }
