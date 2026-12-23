@@ -130,6 +130,12 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
 
   useEffect(() => () => urlsRef.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
+  useEffect(() => {
+    if (!leaf) return undefined;
+    const timer = setTimeout(() => setLeaf(null), 900);
+    return () => clearTimeout(timer);
+  }, [leaf]);
+
   const goTo = useCallback((next, direction) => {
     setPage((current) => {
       const target = Math.max(0, Math.min(maxPage, next));
@@ -307,9 +313,9 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
             >
               <div
                 key={page}
-                className={flip ? `book-pages flip-${flip}` : 'book-pages'}
+                className="book-pages"
                 style={{ transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px))`, '--zoom': zoom }}
-                onAnimationEnd={() => setFlip('')}
+
               >
                 {visiblePages.map((p) => (p.url
                   ? <img key={p.name} className="reader-page" src={p.url} alt={p.name} draggable={false} />
