@@ -36,7 +36,7 @@ function clean(text = '') {
 function coverUrl(src = '') {
   if (!src) return '';
   // Capas do Blogger aceitam trocar o tamanho no caminho: /s1600/ -> /s400/
-  return src.replace(/\/(s\d+(-c)?|w\d+(-h\d+)?(-c)?)\//, '/s400/');
+  return src.replace(/\/(s\d+(-c)?|w\d+(-h\d+)?(-[a-z-]+)?)\//, '/s400/');
 }
 
 function parseProgress(raw = '') {
@@ -60,7 +60,8 @@ const JUNK_TITLES = new Set(['aqui', 'deixe o seu pedido aqui', 'linha do tempo'
 
 function normalizeTitle(title = '') {
   return title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/\(marvel\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+    .replace(/\(marvel\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+    .replace(/\s+(19[3-9]\d|20[0-4]\d)$/, '');
 }
 
 // Junta duplicatas (a mesma série aparece na tabela e em listas de texto),
@@ -70,6 +71,7 @@ export function mergeComics(list) {
   const score = (c) => (c.cover ? 2 : 0) + (c.brTitle ? 2 : 0) + (c.year ? 1 : 0) + (c.progress ? 1 : 0);
   for (const comic of list) {
     if (JUNK_TITLES.has(normalizeTitle(comic.title)) || /^volume \d+$/.test(normalizeTitle(comic.title))) continue;
+    if (comic.brTitle && ['inscrever se', 'assinar', 'subscribe'].includes(normalizeTitle(comic.brTitle))) comic.brTitle = '';
     const key = `${comic.url}|${normalizeTitle(comic.title)}`;
     const existing = byKey.get(key);
     if (!existing) { byKey.set(key, { ...comic, id: key }); continue; }
@@ -159,7 +161,7 @@ export function parseTimelineIndex(html) {
     const [, url, payload] = link;
 
     if (payload.startsWith('img:')) { pendingCover = payload.slice(4); continue; }
-    const title = clean(payload).replace(/\s*\(marvel\)\s*$/i, '').trim();
+    const title = clean(payload).replace(/\s*\(marvel\)\s*$/i, '').replace(/\s*-\s*(19[3-9]\d|20[0-4]\d)\s*$/, '').trim();
     if (!title || title.length < 2) continue;
 
     // Ano: só aceita quando está colado na entrada (linha anterior só com o
