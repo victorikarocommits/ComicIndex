@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ERAS, SAGAS, loadCatalog, normalize } from './lib/catalog.js';
 import { listSavedComicIds, loadMyList, saveComicFile, saveMyList } from './lib/library.js';
 import Reader from './components/Reader.jsx';
+import {
+  connectDrive, getDriveClientId, loadDriveLinks, saveDriveLinks, searchDriveComics, setDriveClientId,
+} from './lib/drive.js';
 
 const VIEWS = [
   { id: 'inicio', label: 'Início', path: '/' },
@@ -175,6 +178,54 @@ function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
   });
   const [season, setSeason] = useState(1);
   const [bulkFeedback, setBulkFeedback] = useState('');
+  const [driveLinks, setDriveLinks] = useState(() => loadDriveLinks());
+  const [clientIdInput, setClientIdInput] = useState(() => getDriveClientId());
+  const [showCloudSetup, setShowCloudSetup] = useState(() => !getDriveClientId());
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const linkedCount = Object.keys(driveLinks).filter((k) => k.startsWith(`${comic.id}#ep`)).length;
+
+  const linkFromCloud = async () => {
+    setCloudBusy(true);
+    setBulkFeedback('');
+    try {
+      if (clientIdInput.trim()) setDriveClientId(clientIdInput);
+      await connectDrive();
+      const stop = new Set(['the', 'a', 'o', 'de', 'da', 'do', 'e', 'vs', 'vol', 'volume']);
+      const words = normalize(comic.title).split(' ').filter((w) => w.length > 2 && !stop.has(w)).slice(0, 3);
+      let files = await searchDriveComics(words);
+      if (!files.length && words.length > 1) files = await searchDriveComics(words.slice(0, 2));
+      if (!files.length && comic.brTitle) {
+        const brWords = normalize(comic.brTitle).split(' ').filter((w) => w.length > 2 && !stop.has(w)).slice(0, 3);
+        files = await searchDriveComics(brWords);
+      }
+      if (!files.length) {
+        setBulkFeedback(`Não achei arquivos de "${comic.title}" (.cbz/.zip/.pdf) no teu Drive. Confere se o nome do arquivo tem o título da série.`);
+        return;
+      }
+      const next = { ...loadDriveLinks() };
+      let linked = 0;
+      let highest = count;
+      for (const file of files) {
+        const numbers = file.name.replace(/\.[^.]+$/, '').match(/\d+/g) || [];
+        const episode = numbers.length ? Number(numbers[numbers.length - 1]) : NaN;
+        if (!episode || episode > 999 || (numbers.length === 1 && episode >= 1939)) continue;
+        next[episodeKey(comic.id, episode)] = { id: file.id, name: file.name };
+        linked += 1;
+        highest = Math.max(highest, episode);
+      }
+      saveDriveLinks(next);
+      setDriveLinks(next);
+      if (highest > count) setCount(highest);
+      setShowCloudSetup(false);
+      setBulkFeedback(linked
+        ? `${linked} episódio(s) ligado(s) ao teu Drive. Os arquivos ficam na nuvem; o leitor baixa só o episódio aberto, sem guardar no aparelho.`
+        : 'Achei arquivos no teu Drive, mas não reconheci o número do episódio no nome deles.');
+    } catch (err) {
+      setBulkFeedback(String(err?.message || err));
+    } finally {
+      setCloudBusy(false);
+    }
+  };
 
   const attachBulk = async (fileList) => {
     const files = [...(fileList || [])].filter((f) => /\.(cbz|zip|pdf)$/i.test(f.name));
@@ -231,6 +282,53 @@ function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
         </span>
       </header>
 
+      <div className="cloud-panel">
+        <div className="cloud-head">
+          <strong>☁ Minha nuvem (Google Drive)</strong>
+          <span>
+            {linkedCount
+              ? `${linkedCount} episódio(s) ligado(s) — arquivo fica na nuvem, nada guardado no aparelho.`
+              : 'Liga os episódios aos arquivos do teu Drive e lê sem guardar nada no aparelho.'}
+          </span>
+          <button type="button" className="btn-primary" onClick={linkFromCloud} disabled={cloudBusy}>
+            {cloudBusy ? 'Conectando…' : linkedCount ? 'Atualizar do meu Drive' : 'Conectar e ligar episódios'}
+          </button>
+          <button type="button" className="reader-btn" onClick={() => setShowCloudSetup(!showCloudSetup)}>
+            {showCloudSetup ? 'Esconder configuração' : 'Configuração'}
+          </button>
+        </div>
+        {showCloudSetup && (
+          <div className="cloud-setup">
+            <p>
+              Uma vez só, grátis: no <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Google Cloud Console</a>,
+              cria um projeto, ativa a <strong>Google Drive API</strong> e cria uma credencial
+              <strong> ID do cliente OAuth → Aplicativo da Web</strong>, com a origem autorizada
+              <code> {window.location.origin}</code>. Cola o Client ID aqui:
+            </p>
+            <div className="cloud-client-row">
+              <input
+                type="text"
+                placeholder="xxxx.apps.googleusercontent.com"
+                value={clientIdInput}
+                onChange={(e) => setClientIdInput(e.target.value)}
+                aria-label="Client ID do Google Cloud"
+              />
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => { setDriveClientId(clientIdInput); setBulkFeedback('Client ID salvo neste navegador. Agora toca em "Conectar e ligar episódios".'); }}
+              >
+                Salvar
+              </button>
+            </div>
+            <p className="episode-meta">
+              O login é na tua conta, com permissão só de leitura. O ComicIndex guarda apenas o ID
+              de cada arquivo ligado ao episódio — o arquivo mesmo nunca sai do teu Drive nem fica no aparelho.
+            </p>
+          </div>
+        )}
+      </div>
+
       <div className="season-tabs" role="tablist" aria-label="Temporadas">
         {Array.from({ length: seasons }, (_, i) => i + 1).map((n) => (
           <button
@@ -248,7 +346,8 @@ function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
 
       <div className="episode-list">
         {episodes.map((n) => {
-          const saved = savedIds.has(episodeKey(comic.id, n));
+          const inCloud = Boolean(driveLinks[episodeKey(comic.id, n)]);
+          const saved = savedIds.has(episodeKey(comic.id, n)) || inCloud;
           return (
             <article key={n} className="episode">
               <button
@@ -267,7 +366,11 @@ function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
                 <h3>Episódio {pad3(n)}</h3>
                 <p className="episode-meta">
                   {comic.title} #{n}
-                  {saved ? ' · na tua biblioteca — abre direto no leitor' : ' · solta o arquivo desse episódio uma vez e ele fica guardado aqui'}
+                  {inCloud
+                    ? ' · na tua nuvem — abre direto do Drive, sem guardar no aparelho'
+                    : saved
+                      ? ' · na tua biblioteca — abre direto no leitor'
+                      : ' · liga no teu Drive acima ou solta o arquivo desse episódio aqui'}
                 </p>
               </div>
               <div className="episode-actions">
@@ -717,6 +820,7 @@ export default function App() {
           comic={reading.comic}
           storageId={reading.episode ? episodeKey(reading.comic.id, reading.episode) : reading.comic.id}
           episodeLabel={reading.episode ? `Episódio ${pad3(reading.episode)}` : ''}
+          driveFile={loadDriveLinks()[reading.episode ? episodeKey(reading.comic.id, reading.episode) : reading.comic.id] || null}
           onClose={() => setReading(null)}
           onLibraryChange={refreshLibrary}
         />

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadComicFile, loadProgress, removeComicFile, saveComicFile, saveProgress } from '../lib/library.js';
+import { connectDrive, downloadDriveFile, getDriveToken } from '../lib/drive.js';
 
 const IMAGE_RE = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
@@ -56,7 +57,7 @@ async function pagesFromFiles(files) {
   return images.map((f) => ({ name: f.name, url: URL.createObjectURL(f) }));
 }
 
-export default function Reader({ comic, storageId, episodeLabel, onClose, onLibraryChange }) {
+export default function Reader({ comic, storageId, episodeLabel, driveFile, onClose, onLibraryChange }) {
   const libraryId = storageId || comic.id;
   const [pages, setPages] = useState([]);
   const [page, setPage] = useState(0);
@@ -110,6 +111,8 @@ export default function Reader({ comic, storageId, episodeLabel, onClose, onLibr
         setFileName(record.name || '');
         const file = new File([record.blob], record.name || 'quadrinho.cbz', { type: record.type || '' });
         openPages([file]);
+      } else if (driveFile && getDriveToken()) {
+        openFromCloud();
       } else {
         setStatus('empty');
       }
@@ -145,6 +148,23 @@ export default function Reader({ comic, storageId, episodeLabel, onClose, onLibr
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [goClose, goTo, page, step, status]);
+
+  const openFromCloud = async () => {
+    if (!driveFile) return;
+    setStatus('loading');
+    setProgressText('Baixando o episódio da tua nuvem…');
+    setError('');
+    try {
+      if (!getDriveToken()) await connectDrive();
+      const file = await downloadDriveFile(driveFile);
+      setFileName(file.name);
+      // save: false — o arquivo continua só na nuvem, nada fica no aparelho.
+      await openPages([file], { save: false });
+    } catch (err) {
+      setError(String(err?.message || err));
+      setStatus('empty');
+    }
+  };
 
   const onFiles = (files) => {
     if (!files?.length) return;
@@ -235,7 +255,12 @@ export default function Reader({ comic, storageId, episodeLabel, onClose, onLibr
             visualizador, com zoom e virada de página.
           </p>
           {error && <p className="reader-error">{error}</p>}
-          <label className="btn-primary file-label">
+          {driveFile && (
+            <button type="button" className="btn-primary" onClick={openFromCloud}>
+              ☁ Abrir da minha nuvem ({driveFile.name})
+            </button>
+          )}
+          <label className={driveFile ? 'btn-ghost file-label' : 'btn-primary file-label'}>
             Escolher arquivo
             <input type="file" accept=".cbz,.zip,.pdf,image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
           </label>
