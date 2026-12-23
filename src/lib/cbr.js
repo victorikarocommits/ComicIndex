@@ -31,13 +31,15 @@ export async function openCbrPages(file, sortPages) {
   const sorted = sortPages(names.map((name) => ({ name }))).map((entry) => entry.name);
   if (!sorted.length) throw new Error('Não achei páginas (imagens) dentro desse .cbr.');
 
-  const cache = new Map(); // nome -> object URL
-  const waiters = new Map(); // nome -> [{resolve, reject}]
+  const cache = new Map(); // nome normalizado -> object URL
+  const waiters = new Map(); // nome normalizado -> [{resolve, reject}]
   let jobError = null;
+  let jobDone = false;
+  const keyOf = (name) => name.replace(/\\/g, '/').toLowerCase();
 
   const settle = (name, url, error) => {
-    const pending = waiters.get(name) || [];
-    waiters.delete(name);
+    const pending = waiters.get(keyOf(name)) || [];
+    waiters.delete(keyOf(name));
     for (const waiter of pending) {
       if (error) waiter.reject(error);
       else waiter.resolve(url);
@@ -53,14 +55,20 @@ export async function openCbrPages(file, sortPages) {
         const { name } = arcFile.fileHeader;
         if (arcFile.extraction && IMAGE_RE.test(name)) {
           const url = URL.createObjectURL(new Blob([arcFile.extraction]));
-          cache.set(name, url);
+          cache.set(keyOf(name), url);
           settle(name, url, null);
         }
         // eslint-disable-next-line no-await-in-loop
         await new Promise((resolve) => { setTimeout(resolve, 0); });
       }
+      jobDone = true;
+      // Página que não saiu da extração não pode ficar girando pra sempre.
+      for (const name of [...waiters.keys()]) {
+        settle(name, null, new Error('Essa página não saiu do arquivo .cbr. Tenta a próxima.'));
+      }
     } catch (err) {
       jobError = err;
+      jobDone = true;
       for (const name of [...waiters.keys()]) settle(name, null, err);
     }
   })();
@@ -69,12 +77,13 @@ export async function openCbrPages(file, sortPages) {
     name,
     url: null,
     load: () => {
-      if (cache.has(name)) return Promise.resolve(cache.get(name));
+      if (cache.has(keyOf(name))) return Promise.resolve(cache.get(keyOf(name)));
       if (jobError) return Promise.reject(jobError);
+      if (jobDone) return Promise.reject(new Error('Essa página não saiu do arquivo .cbr. Tenta a próxima.'));
       return new Promise((resolve, reject) => {
-        const pending = waiters.get(name) || [];
+        const pending = waiters.get(keyOf(name)) || [];
         pending.push({ resolve, reject });
-        waiters.set(name, pending);
+        waiters.set(keyOf(name), pending);
       });
     },
   }));
