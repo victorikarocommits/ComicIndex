@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ERAS, SAGAS, loadCatalog, normalize } from './lib/catalog.js';
+import { ERAS, SAGAS, franchiseFor, loadCatalog, normalize } from './lib/catalog.js';
 import { listSavedComicIds, loadMyList, saveComicFile, saveMyList } from './lib/library.js';
 import Reader from './components/Reader.jsx';
 import {
@@ -201,6 +201,9 @@ function CloudSync({ comics, onSynced }) {
       const links = { ...loadDriveLinks() };
       const matchedComics = new Set();
       let linked = 0;
+      let fallbackLinked = 0;
+      let noTitle = 0;
+      let noEpisode = 0;
       const unmatched = [];
       const PT_ALIASES = [
         ['vingadores', 'avengers'], ['homem aranha', 'spider man'], ['capitao america', 'captain america'],
@@ -266,7 +269,23 @@ function CloudSync({ comics, onSynced }) {
         let episode = nonYear.length ? nonYear[0] : NaN;
         if (!episode && numbers.length) episode = numbers[0];
         if (!episode && /anual|annual/i.test(file.name)) episode = 1;
+        if (!best && episode && episode <= 2099) {
+          // Último recurso: a pasta diz a franquia (Vingadores, X-Men…),
+          // então vincula na série principal dela mais perto do ano do
+          // arquivo, em vez de deixar o arquivo órfão.
+          const franchise = franchiseFor({ title: file.path || file.name, brTitle: '' });
+          if (franchise !== 'Universo Marvel') {
+            const candidates = catalog
+              .filter((entry) => entry.comic.franchise === franchise)
+              .sort((a, b) => {
+                const yearDiff = (entry) => (fileYear && entry.comic.year ? Math.abs(entry.comic.year - fileYear) : 999);
+                return yearDiff(a) - yearDiff(b) || a.tokens.length - b.tokens.length;
+              });
+            if (candidates.length) { best = { comic: candidates[0].comic, rank: 0 }; fallbackLinked += 1; }
+          }
+        }
         if (!best || !episode || episode > 2099) {
+          if (!best) noTitle += 1; else noEpisode += 1;
           unmatched.push(file.path || file.name);
           continue;
         }
@@ -281,7 +300,8 @@ function CloudSync({ comics, onSynced }) {
       onSynced?.(matchedComics);
       setFeedback(
         `${files.length} arquivo(s) na pasta · ${linked} episódio(s) vinculado(s) em ${matchedComics.size} quadrinho(s) — eles ganharam a tag "☁ Disponível no ComicIndex".`
-        + (unmatched.length ? ` Sem casamento: ${unmatched.slice(0, 6).join(', ')}${unmatched.length > 6 ? '…' : ''}` : ''),
+        + (fallbackLinked ? ` (${fallbackLinked} pela franquia da pasta)` : '')
+        + (unmatched.length ? ` Sem casamento: ${unmatched.length} (${noTitle} sem título parecido, ${noEpisode} sem número de episódio). Baixa o relatório aqui embaixo e manda pro Edward. Exemplos: ${unmatched.slice(0, 3).join(', ')}…` : ''),
       );
     } catch (err) {
       setFeedback(String(err?.message || err));
