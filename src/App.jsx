@@ -231,7 +231,9 @@ function CloudSync({ comics, onSynced }) {
             no site nem no código. Pra criar o Client ID grátis (uma vez):{' '}
             <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Google Cloud Console</a>
             {' '}→ ativar a Google Drive API → ID do cliente OAuth (Aplicativo da Web) com a origem
-            <code> {window.location.origin}</code>. Permissão pedida: somente leitura do teu Drive.
+            <code> {window.location.origin}</code> → em <em>Tela de consentimento OAuth</em>, adiciona
+            teu e-mail em <strong>Usuários de teste</strong> (sem isso dá erro 403 "app em fase de testes").
+            Permissão pedida: somente leitura do teu Drive.
           </p>
           {feedback && <p className="share-feedback">{feedback}</p>}
         </div>
@@ -439,7 +441,10 @@ function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
               Uma vez só, grátis: no <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Google Cloud Console</a>,
               cria um projeto, ativa a <strong>Google Drive API</strong> e cria uma credencial
               <strong> ID do cliente OAuth → Aplicativo da Web</strong>, com a origem autorizada
-              <code> {window.location.origin}</code>. Cola o Client ID aqui:
+              <code> {window.location.origin}</code>. Cola o Client ID aqui.
+              <strong> Importante:</strong> em <em>APIs e serviços → Tela de consentimento OAuth</em>,
+              adiciona o teu e-mail em <strong>Usuários de teste</strong> — sem isso o Google bloqueia
+              o login com "acesso bloqueado / app em fase de testes" (erro 403).
             </p>
             <div className="cloud-client-row">
               <input
