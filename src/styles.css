@@ -437,3 +437,56 @@ button { font: inherit; cursor: pointer; }
   .page-nav { width: 42px; height: 76px; }
   .reader-tools { margin-left: 0; }
 }
+
+/* ---------- Episódios / temporadas ---------- */
+.episodes { margin-bottom: 3rem; }
+.episode-count-controls { margin-left: auto; display: flex; gap: 0.45rem; }
+.season-tabs { display: flex; gap: 0.55rem; flex-wrap: wrap; margin-bottom: 1.1rem; }
+.season-tab {
+  background: var(--panel); color: var(--muted);
+  border: 1px solid var(--line); border-radius: 999px;
+  padding: 0.55rem 1.15rem; font-weight: 800; font-size: 0.92rem;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.season-tab:hover { color: var(--text); background: var(--panel-2); }
+.season-tab.active { background: #fff; color: #040714; border-color: #fff; }
+.episode-list { display: flex; flex-direction: column; }
+.episode {
+  display: grid;
+  grid-template-columns: 240px 1fr auto;
+  gap: 1.4rem; align-items: center;
+  padding: 1rem 0.6rem;
+  border-top: 1px solid var(--line);
+  border-radius: 0.6rem;
+  transition: background 0.15s ease;
+}
+.episode:hover { background: rgba(26, 29, 41, 0.55); }
+.episode-thumb {
+  position: relative; aspect-ratio: 16 / 9; width: 240px;
+  border: 2px solid transparent; border-radius: 0.6rem; overflow: hidden;
+  background: var(--panel); padding: 0;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.episode-thumb:hover { transform: scale(1.03); border-color: rgba(249, 249, 249, 0.85); }
+.episode-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: center 16%; display: block; }
+.episode-play {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  color: #fff; font-size: 2rem; text-shadow: 0 3px 16px rgba(0, 0, 0, 0.85);
+  background: linear-gradient(0deg, rgba(4, 7, 20, 0.45), transparent 60%);
+  opacity: 0; transition: opacity 0.18s ease;
+}
+.episode-thumb:hover .episode-play { opacity: 1; }
+.episode-number {
+  margin: 0; color: #9ec5ff; font-size: 0.8rem; font-weight: 800;
+  letter-spacing: 0.14em; text-transform: uppercase;
+}
+.episode-info h3 { margin: 0.25rem 0 0.4rem; font-size: 1.25rem; }
+.episode-meta { margin: 0; color: var(--muted); line-height: 1.5; max-width: 34rem; }
+.episode-actions { display: flex; flex-direction: column; gap: 0.55rem; align-items: stretch; }
+
+@media (max-width: 860px) {
+  .episode { grid-template-columns: 1fr; gap: 0.8rem; }
+  .episode-thumb { width: 100%; }
+  .episode-actions { flex-direction: row; flex-wrap: wrap; }
+}

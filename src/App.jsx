@@ -148,7 +148,107 @@ function Hero({ featured, onOpen, onRead }) {
   );
 }
 
-function Detail({ comic, related, onBack, onOpen, onRead, saved, inList, onToggleList }) {
+
+const EPISODES_PER_SEASON = 12;
+export const episodeKey = (comicId, n) => `${comicId}#ep${String(n).padStart(3, '0')}`;
+const pad3 = (n) => String(n).padStart(3, '0');
+
+function Episodes({ comic, savedIds, onReadEpisode }) {
+  const progressMatch = /^(\d+)\s*\/\s*(\d+)$/.exec(comic.progress || '');
+  const available = progressMatch ? Number(progressMatch[1]) : null;
+  const totalKnown = progressMatch ? Number(progressMatch[2]) : null;
+  const storageKey = `comicindex:episodes:${comic.id}`;
+  const [count, setCount] = useState(() => {
+    const saved = Number(localStorage.getItem(storageKey));
+    if (saved > 0) return saved;
+    return available || totalKnown || 12;
+  });
+  const [season, setSeason] = useState(1);
+
+  useEffect(() => { localStorage.setItem(storageKey, String(count)); }, [count, storageKey]);
+  useEffect(() => { setSeason(1); }, [comic.id]);
+
+  const seasons = Math.max(1, Math.ceil(count / EPISODES_PER_SEASON));
+  const currentSeason = Math.min(season, seasons);
+  const start = (currentSeason - 1) * EPISODES_PER_SEASON + 1;
+  const end = Math.min(count, currentSeason * EPISODES_PER_SEASON);
+  const episodes = Array.from({ length: end - start + 1 }, (_, i) => start + i);
+  const inLibrary = episodes.filter((n) => savedIds.has(episodeKey(comic.id, n))).length;
+
+  return (
+    <section className="episodes">
+      <header className="row-head">
+        <h2>Episódios</h2>
+        <span className="row-subtitle">
+          {count} {count === 1 ? 'episódio' : 'episódios'}
+          {totalKnown ? ` · ${available}/${totalKnown} no Timeline` : comic.status === 'complete' ? ' · completo no Timeline' : ''}
+          {inLibrary ? ` · ${inLibrary} na tua biblioteca` : ''}
+        </span>
+        <span className="episode-count-controls">
+          <button type="button" className="reader-btn" onClick={() => setCount(Math.max(1, count - 1))} aria-label="Remover um episódio">−</button>
+          <button type="button" className="reader-btn" onClick={() => setCount(count + 1)}>+ episódio</button>
+        </span>
+      </header>
+
+      <div className="season-tabs" role="tablist" aria-label="Temporadas">
+        {Array.from({ length: seasons }, (_, i) => i + 1).map((n) => (
+          <button
+            key={n}
+            type="button"
+            role="tab"
+            aria-selected={n === currentSeason}
+            className={n === currentSeason ? 'season-tab active' : 'season-tab'}
+            onClick={() => setSeason(n)}
+          >
+            Temporada {n}
+          </button>
+        ))}
+      </div>
+
+      <div className="episode-list">
+        {episodes.map((n) => {
+          const saved = savedIds.has(episodeKey(comic.id, n));
+          return (
+            <article key={n} className="episode">
+              <button
+                type="button"
+                className="episode-thumb"
+                onClick={() => onReadEpisode(comic, n)}
+                aria-label={`Ler episódio ${pad3(n)} de ${comic.title}`}
+              >
+                {comic.cover
+                  ? <img src={comic.cover} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                  : <span className="tile-fallback">{pad3(n)}</span>}
+                <span className="episode-play" aria-hidden="true">▶</span>
+              </button>
+              <div className="episode-info">
+                <p className="episode-number">T{currentSeason}:E{n}</p>
+                <h3>Episódio {pad3(n)}</h3>
+                <p className="episode-meta">
+                  {comic.title} #{n}
+                  {saved ? ' · na tua biblioteca — abre direto no leitor' : ' · solta o arquivo desse episódio uma vez e ele fica guardado aqui'}
+                </p>
+              </div>
+              <div className="episode-actions">
+                <button type="button" className={saved ? 'btn-primary' : 'btn-ghost'} onClick={() => onReadEpisode(comic, n)}>
+                  ▶ {saved ? 'Continuar' : 'Ler aqui'}
+                </button>
+                <a className="btn-ghost" href={comic.url} target="_blank" rel="noreferrer">No Timeline ↗</a>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      <p className="detail-note">
+        Cada episódio guarda o próprio arquivo no teu navegador: anexou uma vez, das próximas o
+        “Continuar” abre direto no visualizador, na página onde parou. Ajusta a quantidade com
+        “+ episódio” se a série tiver mais edições do que o índice mostra.
+      </p>
+    </section>
+  );
+}
+
+function Detail({ comic, related, onBack, onOpen, onRead, onReadEpisode, saved, savedIds, inList, onToggleList }) {
   const saga = SAGAS.find((s) => comic.sagas.includes(s.name));
   useEffect(() => { window.scrollTo({ top: 0 }); }, [comic.id]);
   return (
@@ -191,6 +291,7 @@ function Detail({ comic, related, onBack, onOpen, onRead, saved, inList, onToggl
             </p>
           </div>
         </div>
+        <Episodes comic={comic} savedIds={savedIds} onReadEpisode={onReadEpisode} />
         {related.length > 0 && (
           <Row
             title="Mais como este"
@@ -375,7 +476,7 @@ export default function App() {
   }, [selected, state.comics]);
 
   const openComic = (comic) => setSelected(comic);
-  const readComic = (comic) => setReading(comic);
+  const readComic = (comic, episode = null) => setReading({ comic, episode });
 
   return (
     <div className="app">
@@ -413,7 +514,9 @@ export default function App() {
           onBack={() => setSelected(null)}
           onOpen={openComic}
           onRead={readComic}
+          onReadEpisode={readComic}
           saved={savedIds.has(selected.id)}
+          savedIds={savedIds}
           inList={myList.has(selected.id)}
           onToggleList={toggleList}
         />
@@ -511,7 +614,9 @@ export default function App() {
 
       {reading && (
         <Reader
-          comic={reading}
+          comic={reading.comic}
+          storageId={reading.episode ? episodeKey(reading.comic.id, reading.episode) : reading.comic.id}
+          episodeLabel={reading.episode ? `Episódio ${pad3(reading.episode)}` : ''}
           onClose={() => setReading(null)}
           onLibraryChange={refreshLibrary}
         />

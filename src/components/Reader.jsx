@@ -54,7 +54,8 @@ async function pagesFromFiles(files, onProgress) {
   return images.map((f) => ({ name: f.name, url: URL.createObjectURL(f) }));
 }
 
-export default function Reader({ comic, onClose, onLibraryChange }) {
+export default function Reader({ comic, storageId, episodeLabel, onClose, onLibraryChange }) {
+  const libraryId = storageId || comic.id;
   const [pages, setPages] = useState([]);
   const [page, setPage] = useState(0);
   const [zoom, setZoom] = useState(1);
@@ -84,25 +85,25 @@ export default function Reader({ comic, onClose, onLibraryChange }) {
       urlsRef.current.forEach((url) => URL.revokeObjectURL(url));
       urlsRef.current = loaded.map((p) => p.url);
       setPages(loaded);
-      const saved = loadProgress(comic.id);
+      const saved = loadProgress(libraryId);
       setPage(Math.min(saved, Math.max(0, loaded.length - 1)));
       setZoom(1);
       setPan({ x: 0, y: 0 });
       setStatus('ready');
       if (save && files.length === 1) {
-        await saveComicFile(comic.id, files[0]).catch(() => {});
+        await saveComicFile(libraryId, files[0]).catch(() => {});
         onLibraryChange?.();
       }
     } catch (err) {
       setError(String(err?.message || err));
       setStatus(pages.length ? 'ready' : 'empty');
     }
-  }, [comic.id, onLibraryChange, pages.length]);
+  }, [libraryId, onLibraryChange, pages.length]);
 
   // Se já tem arquivo guardado pra esse quadrinho, abre direto nele.
   useEffect(() => {
     let cancelled = false;
-    loadComicFile(comic.id).then((record) => {
+    loadComicFile(libraryId).then((record) => {
       if (cancelled) return;
       if (record?.blob) {
         setFileName(record.name || '');
@@ -114,7 +115,7 @@ export default function Reader({ comic, onClose, onLibraryChange }) {
     });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comic.id]);
+  }, [libraryId]);
 
   useEffect(() => () => urlsRef.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
@@ -123,13 +124,13 @@ export default function Reader({ comic, onClose, onLibraryChange }) {
       const target = Math.max(0, Math.min(maxPage, next));
       if (target !== current) {
         setFlip(direction || (target > current ? 'next' : 'prev'));
-        saveProgress(comic.id, target);
+        saveProgress(libraryId, target);
       }
       return target;
     });
     setZoom(1);
     setPan({ x: 0, y: 0 });
-  }, [comic.id, maxPage]);
+  }, [libraryId, maxPage]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -173,7 +174,7 @@ export default function Reader({ comic, onClose, onLibraryChange }) {
       <header className="reader-bar">
         <button type="button" className="reader-btn" onClick={onClose}>← Voltar</button>
         <div className="reader-title">
-          <strong>{comic.title}</strong>
+          <strong>{comic.title}{episodeLabel ? ` — ${episodeLabel}` : ''}</strong>
           {fileName && <span>{fileName}</span>}
         </div>
         {status === 'ready' && (
@@ -209,7 +210,7 @@ export default function Reader({ comic, onClose, onLibraryChange }) {
           onDrop={(e) => { e.preventDefault(); setDragOver(false); onFiles(e.dataTransfer.files); }}
         >
           {comic.cover && <img className="reader-drop-cover" src={comic.cover} alt="" referrerPolicy="no-referrer" />}
-          <h2>Ler “{comic.title}” aqui</h2>
+          <h2>Ler “{comic.title}”{episodeLabel ? ` · ${episodeLabel}` : '' } aqui</h2>
           <p>
             Arrasta o arquivo do quadrinho pra cá — <strong>.cbz</strong>, <strong>.zip</strong>,{' '}
             <strong>.pdf</strong> ou as <strong>imagens das páginas</strong>. Ele fica guardado só no
@@ -295,7 +296,7 @@ export default function Reader({ comic, onClose, onLibraryChange }) {
               type="button"
               className="reader-btn subtle"
               onClick={async () => {
-                await removeComicFile(comic.id).catch(() => {});
+                await removeComicFile(libraryId).catch(() => {});
                 onLibraryChange?.();
                 setPages([]);
                 setStatus('empty');
