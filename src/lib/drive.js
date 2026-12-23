@@ -126,13 +126,12 @@ export async function downloadDriveFile(file) {
 // vínculo próprio.
 export async function loadDefaultLink() {
   try {
-    if (Object.keys(loadDriveLinks()).length) return null;
     const parts = await Promise.all([1, 2, 3, 4].map(async (i) => {
       const res = await fetch(`/vinculo-${i}.b64`, { cache: 'no-store' });
       if (!res.ok) return ''; const text = (await res.text()).trim(); return /^[A-Za-z0-9+/=]+$/.test(text) ? text : '';
     }));
     if (parts.some((part) => !part)) return null;
-    const bytes = Uint8Array.from(atob(filled.join('')), (c) => c.charCodeAt(0));
+    const bytes = Uint8Array.from(atob(parts.join('')), (c) => c.charCodeAt(0));
     let text;
     try {
       text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
@@ -142,7 +141,7 @@ export async function loadDefaultLink() {
     }
     const payload = JSON.parse(text);
     if (payload.app !== 'comicindex' || !payload.links || !Object.keys(payload.links).length) return null;
-    saveDriveLinks(payload.links);
+    saveDriveLinks({ ...payload.links, ...loadDriveLinks() });
     const ids = new Set(payload.cloudIds || []);
     saveCloudComicIds(ids);
     localStorage.setItem('comicindex:cloud-synced', '1');
