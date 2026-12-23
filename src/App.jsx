@@ -1266,7 +1266,9 @@ export default function App() {
               />
             ))}
             {!state.loading && !state.error && (
-              <CloudSync comics={state.comics} onSynced={(ids) => { setCloudIds(ids); setCloudSynced(true); }} />
+              {localStorage.getItem('comicindex:admin') === 'victorikaro200405' && (
+                <CloudSync comics={state.comics} onSynced={(ids) => { setCloudIds(ids); setCloudSynced(true); }} />
+              )}
             )}
           </main>
         </>
