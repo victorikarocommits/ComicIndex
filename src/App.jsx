@@ -670,11 +670,24 @@ function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
   useEffect(() => { localStorage.setItem(storageKey, String(count)); }, [count, storageKey]);
   useEffect(() => { setSeason(1); }, [comic.id]);
 
-  const seasons = Math.max(1, Math.ceil(effectiveCount / EPISODES_PER_SEASON));
+  const seasonNames = [];
+  Object.keys(driveLinks)
+    .filter((k) => k.startsWith(`${comic.id}#ep`))
+    .sort((a, b) => Number(a.split('#ep')[1]) - Number(b.split('#ep')[1]))
+    .forEach((k) => {
+      const name = driveLinks[k]?.season;
+      if (name && !seasonNames.includes(name)) seasonNames.push(name);
+    });
+  const seasons = seasonNames.length || Math.max(1, Math.ceil(effectiveCount / EPISODES_PER_SEASON));
   const currentSeason = Math.min(season, seasons);
   const start = (currentSeason - 1) * EPISODES_PER_SEASON + 1;
-  const end = Math.min(count, currentSeason * EPISODES_PER_SEASON);
-  const episodes = Array.from({ length: end - start + 1 }, (_, i) => start + i);
+  const end = Math.min(effectiveCount, currentSeason * EPISODES_PER_SEASON);
+  const episodes = seasonNames.length
+    ? Object.keys(driveLinks)
+        .filter((k) => k.startsWith(`${comic.id}#ep`) && driveLinks[k]?.season === seasonNames[currentSeason - 1])
+        .map((k) => Number(k.split('#ep')[1]))
+        .sort((a, b) => a - b)
+    : Array.from({ length: Math.max(0, end - start + 1) }, (_, i) => start + i);
   const inLibrary = episodes.filter((n) => savedIds.has(episodeKey(comic.id, n))).length;
 
   return (
@@ -756,7 +769,7 @@ function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
             className={n === currentSeason ? 'season-tab active' : 'season-tab'}
             onClick={() => setSeason(n)}
           >
-            Temporada {n}
+            {seasonNames[n - 1] || `Temporada ${n}`}
           </button>
         ))}
       </div>
@@ -997,7 +1010,6 @@ export default function App() {
   const filtered = useMemo(() => {
     const q = normalize(query);
     return state.comics.filter((comic) => {
-      if (/marvel spotlight/i.test(comic.title)) return false;
       if (status !== 'all' && comic.status !== status) return false;
       if (franchise !== 'all' && comic.franchise !== franchise) return false;
       if (decade !== 'all') {
