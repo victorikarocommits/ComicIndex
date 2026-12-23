@@ -103,3 +103,61 @@ export async function downloadDriveFile(file) {
   const blob = await res.blob();
   return new File([blob], file.name || 'quadrinho.cbz', { type: blob.type || '' });
 }
+
+const FOLDER_KEY = 'comicindex:drive-folder';
+const CLOUD_COMICS_KEY = 'comicindex:cloud-comics';
+
+export function parseDriveFolderId(input = '') {
+  const match = /folders\/([A-Za-z0-9_-]+)/.exec(input) || /[?&]id=([A-Za-z0-9_-]+)/.exec(input);
+  if (match) return match[1];
+  return /^[A-Za-z0-9_-]{10,}$/.test(input.trim()) ? input.trim() : '';
+}
+
+export function getDriveFolder() {
+  return localStorage.getItem(FOLDER_KEY) || '';
+}
+
+export function setDriveFolder(value) {
+  if (value) localStorage.setItem(FOLDER_KEY, value);
+  else localStorage.removeItem(FOLDER_KEY);
+}
+
+export function loadCloudComicIds() {
+  try { return new Set(JSON.parse(localStorage.getItem(CLOUD_COMICS_KEY) || '[]')); } catch { return new Set(); }
+}
+
+export function saveCloudComicIds(set) {
+  localStorage.setItem(CLOUD_COMICS_KEY, JSON.stringify([...set]));
+}
+
+// Lista recursivamente os arquivos de quadrinho de uma pasta do Drive do
+// usuário (inclui subpastas), com paginação.
+export async function listDriveFolderComics(folderId, depth = 0) {
+  const files = [];
+  let pageToken = '';
+  do {
+    const params = new URLSearchParams({
+      q: `'${folderId}' in parents and trashed = false`,
+      fields: 'nextPageToken,files(id,name,mimeType,size)',
+      pageSize: '1000',
+      orderBy: 'name',
+    });
+    if (pageToken) params.set('pageToken', pageToken);
+    // eslint-disable-next-line no-await-in-loop
+    const res = await driveFetch(`files?${params}`);
+    // eslint-disable-next-line no-await-in-loop
+    const data = await res.json();
+    for (const file of data.files || []) {
+      if (file.mimeType === 'application/vnd.google-apps.folder') {
+        if (depth < 4) {
+          // eslint-disable-next-line no-await-in-loop
+          files.push(...await listDriveFolderComics(file.id, depth + 1));
+        }
+      } else if (/\.(cbz|zip|pdf)$/i.test(file.name)) {
+        files.push(file);
+      }
+    }
+    pageToken = data.nextPageToken || '';
+  } while (pageToken);
+  return files;
+}

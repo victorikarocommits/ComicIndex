@@ -512,3 +512,9 @@ button { font: inherit; cursor: pointer; }
   border: 1px solid var(--line); border-radius: 0.45rem;
   padding: 0.65rem 0.85rem; font: inherit;
 }
+.tile-badge.cloud { background: var(--green); color: #06281a; border-color: var(--green); }
+.cloud-sync {
+  background: linear-gradient(135deg, rgba(0, 99, 229, 0.18), rgba(26, 29, 41, 0.9));
+  border: 1px solid var(--line); border-radius: 0.8rem;
+  padding: 1rem 1.1rem; margin-bottom: 1.6rem;
+}

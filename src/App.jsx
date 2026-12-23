@@ -3,7 +3,9 @@ import { ERAS, SAGAS, loadCatalog, normalize } from './lib/catalog.js';
 import { listSavedComicIds, loadMyList, saveComicFile, saveMyList } from './lib/library.js';
 import Reader from './components/Reader.jsx';
 import {
-  connectDrive, getDriveClientId, loadDriveLinks, saveDriveLinks, searchDriveComics, setDriveClientId,
+  connectDrive, getDriveClientId, getDriveFolder, listDriveFolderComics, loadCloudComicIds,
+  loadDriveLinks, parseDriveFolderId, saveCloudComicIds, saveDriveLinks, searchDriveComics,
+  setDriveClientId, setDriveFolder,
 } from './lib/drive.js';
 
 const VIEWS = [
@@ -26,7 +28,7 @@ function sortComics(comics, sort) {
   return [...comics].sort(byYear);
 }
 
-function Tile({ comic, onOpen, saved, inList }) {
+function Tile({ comic, onOpen, saved, inList, inCloud }) {
   const [failed, setFailed] = useState(false);
   return (
     <a
@@ -51,14 +53,15 @@ function Tile({ comic, onOpen, saved, inList }) {
           {comic.brTitle ? ` · ${comic.brTitle}` : ''}
         </small>
       </span>
-      {saved && <span className="tile-badge saved">▶ na biblioteca</span>}
-      {!saved && comic.status === 'complete' && <span className="tile-badge">Completo</span>}
+      {inCloud && <span className="tile-badge cloud">☁ Disponível no ComicIndex</span>}
+      {!inCloud && saved && <span className="tile-badge saved">▶ na biblioteca</span>}
+      {!inCloud && !saved && comic.status === 'complete' && <span className="tile-badge">Completo</span>}
       {inList && <span className="tile-badge list">✓</span>}
     </a>
   );
 }
 
-function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, emptyNote, emptyLink }) {
+function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, cloudIds, emptyNote, emptyLink }) {
   const trackRef = useRef(null);
   const [expanded, setExpanded] = useState(false);
   const scroll = (dir) => {
@@ -87,7 +90,7 @@ function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, emptyNo
       ) : expanded ? (
         <div className="tile-grid">
           {comics.map((comic) => (
-            <Tile key={comic.id} comic={comic} onOpen={onOpen} saved={savedIds.has(comic.id)} inList={myList.has(comic.id)} />
+            <Tile key={comic.id} comic={comic} onOpen={onOpen} saved={savedIds.has(comic.id)} inList={myList.has(comic.id)} inCloud={cloudIds?.has(comic.id)} />
           ))}
         </div>
       ) : (
@@ -95,12 +98,138 @@ function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, emptyNo
           <button type="button" className="row-arrow left" onClick={() => scroll(-1)} aria-label={`Voltar em ${title}`}>‹</button>
           <div className="row-track" ref={trackRef}>
             {comics.map((comic) => (
-              <Tile key={comic.id} comic={comic} onOpen={onOpen} saved={savedIds.has(comic.id)} inList={myList.has(comic.id)} />
+              <Tile key={comic.id} comic={comic} onOpen={onOpen} saved={savedIds.has(comic.id)} inList={myList.has(comic.id)} inCloud={cloudIds?.has(comic.id)} />
             ))}
           </div>
           <button type="button" className="row-arrow right" onClick={() => scroll(1)} aria-label={`Avançar em ${title}`}>›</button>
         </div>
       )}
+    </section>
+  );
+}
+
+
+function CloudSync({ comics, onSynced }) {
+  const [folderInput, setFolderInput] = useState(() => getDriveFolder());
+  const [clientIdInput, setClientIdInput] = useState(() => getDriveClientId());
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [open, setOpen] = useState(false);
+  const cloudCount = loadCloudComicIds().size;
+
+  const sync = async () => {
+    const folderId = parseDriveFolderId(folderInput);
+    if (!folderId) { setFeedback('Cola o link da pasta do teu Drive (drive.google.com/drive/folders/...).'); return; }
+    setBusy(true);
+    setFeedback('');
+    try {
+      if (clientIdInput.trim()) setDriveClientId(clientIdInput);
+      setDriveFolder(folderInput.trim());
+      await connectDrive();
+      setFeedback('Lendo tua pasta no Drive…');
+      const files = await listDriveFolderComics(folderId);
+      if (!files.length) {
+        setFeedback('Não achei .cbz/.zip/.pdf nessa pasta (nem nas subpastas). Confere se é a pasta certa e se tu entrou com a conta dona dela.');
+        return;
+      }
+      const stop = new Set(['the', 'a', 'o', 'de', 'da', 'do', 'e', 'vs', 'vol', 'volume', 'marvel']);
+      const catalog = comics.map((comic) => ({
+        comic,
+        tokens: normalize(comic.title).split(' ').filter((w) => w.length > 2 && !stop.has(w)),
+        brTokens: normalize(comic.brTitle || '').split(' ').filter((w) => w.length > 2 && !stop.has(w)),
+      })).filter((entry) => entry.tokens.length);
+      const links = { ...loadDriveLinks() };
+      const matchedComics = new Set();
+      let linked = 0;
+      const unmatched = [];
+      for (const file of files) {
+        const fileTokens = new Set(normalize(file.name.replace(/\.[^.]+$/, '')).split(' '));
+        let best = null;
+        for (const entry of catalog) {
+          const score = Math.max(
+            entry.tokens.filter((w) => fileTokens.has(w)).length / entry.tokens.length,
+            entry.brTokens.length ? entry.brTokens.filter((w) => fileTokens.has(w)).length / entry.brTokens.length : 0,
+          );
+          const matchedWords = Math.max(
+            entry.tokens.filter((w) => fileTokens.has(w)).length,
+            entry.brTokens.filter((w) => fileTokens.has(w)).length,
+          );
+          if (score >= 0.6 && matchedWords >= Math.min(2, entry.tokens.length)) {
+            const rank = score * 100 + entry.tokens.length;
+            if (!best || rank > best.rank) best = { comic: entry.comic, rank };
+          }
+        }
+        const numbers = file.name.replace(/\.[^.]+$/, '').match(/\d+/g) || [];
+        const episode = numbers.length ? Number(numbers[numbers.length - 1]) : NaN;
+        if (!best || !episode || episode > 999 || (numbers.length === 1 && episode >= 1939)) {
+          unmatched.push(file.name);
+          continue;
+        }
+        links[episodeKey(best.comic.id, episode)] = { id: file.id, name: file.name };
+        matchedComics.add(best.comic.id);
+        linked += 1;
+      }
+      saveDriveLinks(links);
+      saveCloudComicIds(matchedComics);
+      onSynced?.(matchedComics);
+      setFeedback(
+        `${files.length} arquivo(s) na pasta · ${linked} episódio(s) vinculado(s) em ${matchedComics.size} quadrinho(s) — eles ganharam a tag "☁ Disponível no ComicIndex".`
+        + (unmatched.length ? ` Sem casamento: ${unmatched.slice(0, 6).join(', ')}${unmatched.length > 6 ? '…' : ''}` : ''),
+      );
+    } catch (err) {
+      setFeedback(String(err?.message || err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="cloud-sync">
+      <div className="cloud-head">
+        <strong>☁ Minha nuvem</strong>
+        <span>
+          {cloudCount
+            ? `${cloudCount} quadrinho(s) da tua pasta já estão com a tag "Disponível no ComicIndex".`
+            : 'Vincula tua pasta do Google Drive de uma vez: o site casa cada arquivo com o quadrinho e o episódio, automaticamente.'}
+        </span>
+        <button type="button" className="btn-ghost" onClick={() => setOpen(!open)}>
+          {open ? 'Fechar' : cloudCount ? 'Atualizar vínculo' : 'Vincular minha pasta'}
+        </button>
+      </div>
+      {open && (
+        <div className="cloud-setup">
+          <div className="cloud-client-row">
+            <input
+              type="text"
+              placeholder="Link da pasta: drive.google.com/drive/folders/..."
+              value={folderInput}
+              onChange={(e) => setFolderInput(e.target.value)}
+              aria-label="Link da pasta do Google Drive"
+            />
+          </div>
+          <div className="cloud-client-row">
+            <input
+              type="text"
+              placeholder="Client ID (xxxx.apps.googleusercontent.com) — uma vez só"
+              value={clientIdInput}
+              onChange={(e) => setClientIdInput(e.target.value)}
+              aria-label="Client ID do Google Cloud"
+            />
+            <button type="button" className="btn-primary" onClick={sync} disabled={busy}>
+              {busy ? 'Vinculando…' : 'Conectar e vincular tudo'}
+            </button>
+          </div>
+          <p className="episode-meta">
+            O link da pasta e os vínculos ficam só neste navegador, na tua conta — nada é publicado
+            no site nem no código. Pra criar o Client ID grátis (uma vez):{' '}
+            <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Google Cloud Console</a>
+            {' '}→ ativar a Google Drive API → ID do cliente OAuth (Aplicativo da Web) com a origem
+            <code> {window.location.origin}</code>. Permissão pedida: somente leitura do teu Drive.
+          </p>
+          {feedback && <p className="share-feedback">{feedback}</p>}
+        </div>
+      )}
+      {!open && feedback && <p className="share-feedback">{feedback}</p>}
     </section>
   );
 }
@@ -484,6 +613,7 @@ export default function App() {
   const [selected, setSelected] = useState(null);
   const [reading, setReading] = useState(null);
   const [savedIds, setSavedIds] = useState(new Set());
+  const [cloudIds, setCloudIds] = useState(() => loadCloudComicIds());
   const [myList, setMyList] = useState(() => loadMyList());
   const [scrolled, setScrolled] = useState(false);
 
@@ -760,6 +890,9 @@ export default function App() {
           </div>
 
           <main className="content">
+            {!state.loading && !state.error && (
+              <CloudSync comics={state.comics} onSynced={setCloudIds} />
+            )}
             {state.loading && (
               <div className="loading">
                 <div className="spinner" aria-hidden="true" />
@@ -793,6 +926,7 @@ export default function App() {
                 onOpen={openComic}
                 savedIds={savedIds}
                 myList={myList}
+                cloudIds={cloudIds}
               />
             ))}
           </main>
