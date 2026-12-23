@@ -49,11 +49,17 @@ async function pagesFromFiles(files) {
   if (list.length === 1) {
     const [file] = list;
     if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') return pagesFromPdf(file);
+    const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    const isRar = head[0] === 0x52 && head[1] === 0x61 && head[2] === 0x72 && head[3] === 0x21;
+    if (/\.cbr$/i.test(file.name) || isRar) {
+      const { openCbrPages } = await import('../lib/cbr.js');
+      return openCbrPages(file, (entries) => entries.sort((a, b) => natural(a.name, b.name)));
+    }
     if (/\.(cbz|zip)$/i.test(file.name)) return pagesFromZip(file);
   }
   const images = list.filter((f) => IMAGE_RE.test(f.name) || f.type.startsWith('image/'))
     .sort((a, b) => natural(a.name, b.name));
-  if (!images.length) throw new Error('Formato não reconhecido. Manda um .cbz, .zip, .pdf ou as imagens das páginas.');
+  if (!images.length) throw new Error('Formato não reconhecido. Manda um .cbz, .cbr, .zip, .pdf ou as imagens das páginas.');
   return images.map((f) => ({ name: f.name, url: URL.createObjectURL(f) }));
 }
 
@@ -236,7 +242,7 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
             <button type="button" className="reader-btn" onClick={toggleFullscreen}>Tela cheia</button>
             <label className="reader-btn file-label">
               Trocar arquivo
-              <input type="file" accept=".cbz,.zip,.pdf,image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
+              <input type="file" accept=".cbz,.cbr,.zip,.pdf,image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
             </label>
           </div>
         )}
@@ -271,7 +277,7 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
           )}
           <label className={driveFile ? 'btn-ghost file-label' : 'btn-primary file-label'}>
             Escolher arquivo
-            <input type="file" accept=".cbz,.zip,.pdf,image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
+            <input type="file" accept=".cbz,.cbr,.zip,.pdf,image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
           </label>
           <a className="btn-ghost" href={comic.url} target="_blank" rel="noreferrer">
             Ainda não tenho o arquivo — ler no Timeline ↗

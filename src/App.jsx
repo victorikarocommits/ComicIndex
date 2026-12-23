@@ -442,7 +442,7 @@ function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
   };
 
   const attachBulk = async (fileList) => {
-    const files = [...(fileList || [])].filter((f) => /\.(cbz|zip|pdf)$/i.test(f.name));
+    const files = [...(fileList || [])].filter((f) => /\.(cbz|cbr|zip|pdf)$/i.test(f.name));
     if (!files.length) { setBulkFeedback('Nenhum .cbz/.zip/.pdf selecionado.'); return; }
     let attached = 0;
     const skipped = [];
@@ -491,7 +491,7 @@ function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
           <button type="button" className="reader-btn" onClick={() => setCount(count + 1)}>+ episódio</button>
           <label className="reader-btn file-label">
             Anexar vários de uma vez
-            <input type="file" accept=".cbz,.zip,.pdf" multiple hidden onChange={(e) => attachBulk(e.target.files)} />
+            <input type="file" accept=".cbz,.cbr,.zip,.pdf" multiple hidden onChange={(e) => attachBulk(e.target.files)} />
           </label>
         </span>
       </header>
