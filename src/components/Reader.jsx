@@ -52,8 +52,17 @@ async function pagesFromFiles(files) {
     const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
     const isRar = head[0] === 0x52 && head[1] === 0x61 && head[2] === 0x72 && head[3] === 0x21;
     if (/\.cbr$/i.test(file.name) || isRar) {
-      const { openCbrPages } = await import('../lib/cbr.js');
-      return openCbrPages(file, (entries) => entries.sort((a, b) => natural(a.name, b.name)));
+      let mod = await import('../lib/cbr.js').catch(() => null);
+      if (!mod?.openCbrPages) {
+        // Aba aberta de versão antiga: o pedaço de código mudou de nome.
+        const last = Number(sessionStorage.getItem('comicindex:chunk-reload') || 0);
+        if (Date.now() - last > 60000) {
+          sessionStorage.setItem('comicindex:chunk-reload', String(Date.now()));
+          window.location.reload();
+        }
+        throw new Error('Atualizei o leitor — recarrega a página (F5) e abre de novo.');
+      }
+      return mod.openCbrPages(file, (entries) => entries.sort((a, b) => natural(a.name, b.name)));
     }
     if (/\.(cbz|zip)$/i.test(file.name)) return pagesFromZip(file);
   }

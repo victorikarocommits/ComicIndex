@@ -318,8 +318,8 @@ function CloudSync({ comics, onSynced }) {
         const yearMatch = (file.path || file.name).match(/\b(19\d\d|20\d\d)\b/);
         const fileYear = yearMatch ? Number(yearMatch[1]) : null;
         const manual = manualMatch(normalizedPath, fileYear);
-        let best = manual ? { comic: manual, rank: 1000 } : null;
-        for (const entry of best ? [] : catalog) {
+        let best = null;
+        for (const entry of catalog) {
           const score = Math.max(
             entry.tokens.filter((w) => fileTokens.has(w)).length / entry.tokens.length,
             entry.brTokens.length ? entry.brTokens.filter((w) => fileTokens.has(w)).length / entry.brTokens.length : 0,
@@ -337,6 +337,7 @@ function CloudSync({ comics, onSynced }) {
             if (!best || rank > best.rank) best = { comic: entry.comic, rank };
           }
         }
+        if (manual && (!best || best.rank < 80)) best = { comic: manual, rank: 1000 };
         const numbers = (file.name.replace(/\.[^.]+$/, '').match(/\d+/g) || []).map(Number);
         const nonYear = numbers.filter((n) => n < 1939 || n > 2099);
         // Anuais costumam ser nomeados só pelo ano (Anual #2007, 2001 O
@@ -591,6 +592,7 @@ function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
       let linked = 0;
       let highest = count;
       for (const file of files) {
+        if (manual && (!best || best.rank < 80)) best = { comic: manual, rank: 1000 };
         const numbers = (file.name.replace(/\.[^.]+$/, '').match(/\d+/g) || []).map(Number);
         const nonYear = numbers.filter((n) => n < 1939 || n > 2099);
         let episode = nonYear.length ? nonYear[0] : (numbers.length ? numbers[0] : 1);
