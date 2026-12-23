@@ -202,8 +202,43 @@ function CloudSync({ comics, onSynced }) {
       const matchedComics = new Set();
       let linked = 0;
       const unmatched = [];
+      const PT_ALIASES = [
+        ['vingadores', 'avengers'], ['homem aranha', 'spider man'], ['capitao america', 'captain america'],
+        ['homem de ferro', 'iron man'], ['quarteto fantastico', 'fantastic four'], ['demolidor', 'daredevil'],
+        ['justiceiro', 'punisher'], ['guardioes da galaxia', 'guardians of the galaxy'],
+        ['pantera negra', 'black panther'], ['doutor estranho', 'doctor strange'],
+        ['viuva negra', 'black widow'], ['gaviao arqueiro', 'hawkeye'],
+        ['feiticeira escarlate', 'scarlet witch'], ['motoqueiro fantasma', 'ghost rider'],
+        ['punho de ferro', 'iron fist'], ['defensores', 'defenders'], ['inumanos', 'inhumans'],
+        ['eternos', 'eternals'], ['capita marvel', 'captain marvel'], ['mulher hulk', 'she hulk'],
+        ['homem formiga', 'ant man'], ['vespa', 'wasp'], ['falcao', 'falcon'],
+        ['soldado invernal', 'winter soldier'], ['carnificina', 'carnage'],
+        ['doutor destino', 'doctor doom'], ['tempestade', 'storm'], ['ciclope', 'cyclops'],
+        ['homem de gelo', 'iceman'], ['noturno', 'nightcrawler'], ['vampira', 'rogue'],
+        ['novos vingadores', 'new avengers'], ['jovens vingadores', 'young avengers'],
+        ['vingadores secretos', 'secret avengers'], ['fabulosos x men', 'uncanny x men'],
+        ['novos x men', 'new x men'], ['x men', 'x men'], ['homem aranha supremo', 'ultimate spider man'],
+        ['guerras secretas', 'secret wars'], ['guerra civil', 'civil war'],
+        ['dinastia m', 'house of m'], ['era do apocalipse', 'age of apocalypse'],
+        ['desafio infinito', 'infinity gauntlet'], ['guerra infinita', 'infinity war'],
+        ['invasao secreta', 'secret invasion'], ['reinado sombrio', 'dark reign'],
+        ['essencia do medo', 'fear itself'], ['era de ultron', 'age of ultron'],
+        ['pecado original', 'original sin'], ['imperio secreto', 'secret empire'],
+        ['guerra dos reinos', 'war of the realms'], ['rei das trevas', 'king in black'],
+        ['cacada sangrenta', 'blood hunt'], ['queda de x', 'fall of x'],
+        ['saga da fenix negra', 'dark phoenix saga'], ['dias de um futuro esquecido', 'days of future past'],
+        ['massacre de mutantes', 'mutant massacre'], ['planeta hulk', 'planet hulk'],
+        ['hulk contra o mundo', 'world war hulk'], ['cerco', 'siege'], ['inferno', 'inferno'],
+        ['atos de vinganca', 'acts of vengeance'], ['saga do clone', 'clone saga'],
+      ];
       for (const file of files) {
-        const fileTokens = new Set(normalize((file.path || file.name).replace(/\.[^.]+$/, '')).split(' '));
+        let normalizedPath = normalize((file.path || file.name).replace(/\.[^.]+$/, ''));
+        for (const [pt, en] of PT_ALIASES) {
+          if (normalizedPath.includes(pt)) normalizedPath += ` ${en}`;
+        }
+        const fileTokens = new Set(normalizedPath.split(' '));
+        const yearMatch = (file.path || file.name).match(/\b(19\d\d|20\d\d)\b/);
+        const fileYear = yearMatch ? Number(yearMatch[1]) : null;
         let best = null;
         for (const entry of catalog) {
           const score = Math.max(
@@ -214,21 +249,27 @@ function CloudSync({ comics, onSynced }) {
             entry.tokens.filter((w) => fileTokens.has(w)).length,
             entry.brTokens.filter((w) => fileTokens.has(w)).length,
           );
-          if (score >= 0.6 && matchedWords >= Math.min(2, entry.tokens.length)) {
-            const rank = score * 100 + entry.tokens.length;
+          if (score >= 0.5 && matchedWords >= Math.min(2, entry.tokens.length)) {
+            let rank = score * 100 + entry.tokens.length;
+            if (fileYear && entry.comic.year) {
+              if (entry.comic.year === fileYear) rank += 25;
+              else if (Math.abs(entry.comic.year - fileYear) <= 2) rank += 8;
+            }
             if (!best || rank > best.rank) best = { comic: entry.comic, rank };
           }
         }
-        const numbers = file.name.replace(/\.[^.]+$/, '').match(/\d+/g) || [];
-        const episode = numbers.length ? Number(numbers[numbers.length - 1]) : NaN;
-        if (!best || !episode || episode > 999 || (numbers.length === 1 && episode >= 1939)) {
-          unmatched.push(file.name);
+        const numbers = (file.name.replace(/\.[^.]+$/, '').match(/\d+/g) || []).map(Number);
+        const nonYear = numbers.filter((n) => n < 1939 || n > 2099);
+        const episode = nonYear.length ? nonYear[0] : NaN;
+        if (!best || !episode || episode > 999) {
+          unmatched.push(file.path || file.name);
           continue;
         }
         links[episodeKey(best.comic.id, episode)] = { id: file.id, name: file.name };
         matchedComics.add(best.comic.id);
         linked += 1;
       }
+      try { localStorage.setItem('comicindex:unmatched', JSON.stringify(unmatched)); } catch { /* lista grande demais */ }
       saveDriveLinks(links);
       saveCloudComicIds(matchedComics);
       localStorage.setItem('comicindex:cloud-synced', '1');
@@ -292,6 +333,22 @@ function CloudSync({ comics, onSynced }) {
           </p>
           <div className="cloud-client-row">
             <button type="button" className="btn-ghost" onClick={exportLink}>Exportar vínculo (pra outro aparelho/pessoa)</button>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => {
+                const list = JSON.parse(localStorage.getItem('comicindex:unmatched') || '[]');
+                if (!list.length) { setFeedback('Nenhum arquivo sem casamento guardado — sincroniza primeiro.'); return; }
+                const blob = new Blob([list.join('\n')], { type: 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = 'comicindex-sem-casamento.txt'; a.click();
+                URL.revokeObjectURL(url);
+                setFeedback(`Relatório com ${list.length} arquivo(s) sem casamento baixado — manda ele pro Edward que ele ajusta o casamento.`);
+              }}
+            >
+              Baixar relatório sem casamento
+            </button>
             <button
               type="button"
               className="btn-ghost"
