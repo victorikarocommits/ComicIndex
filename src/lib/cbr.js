@@ -1,6 +1,8 @@
 // Leitor de .cbr (RAR) no navegador, via unrar compilado pra WebAssembly.
-// Carrega sob demanda: só baixa o motor quando um .cbr é aberto, e extrai
-// só a página exibida (e vizinhas), igual ao CBZ.
+// Extrai o arquivo inteiro numa passada só, em segundo plano: RAR sólido
+// precisa descomprimir em sequência, então extrair página por página
+// recomeçava do zero toda vez e demorava horrores. A primeira página
+// aparece assim que sai da passada; o resto continua atrás.
 import unrarWasmUrl from 'node-unrar-js/esm/js/unrar.wasm?url';
 
 const IMAGE_RE = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
@@ -29,18 +31,51 @@ export async function openCbrPages(file, sortPages) {
   const sorted = sortPages(names.map((name) => ({ name }))).map((entry) => entry.name);
   if (!sorted.length) throw new Error('Não achei páginas (imagens) dentro desse .cbr.');
 
+  const cache = new Map(); // nome -> object URL
+  const waiters = new Map(); // nome -> [{resolve, reject}]
+  let jobError = null;
+
+  const settle = (name, url, error) => {
+    const pending = waiters.get(name) || [];
+    waiters.delete(name);
+    for (const waiter of pending) {
+      if (error) waiter.reject(error);
+      else waiter.resolve(url);
+    }
+  };
+
+  // Passada única de extração, cedendo a vez pra interface entre páginas.
+  (async () => {
+    try {
+      const extractor = await createExtractorFromData({ wasmBinary, data });
+      const extracted = extractor.extract();
+      for (const arcFile of extracted.files) {
+        const { name } = arcFile.fileHeader;
+        if (arcFile.extraction && IMAGE_RE.test(name)) {
+          const url = URL.createObjectURL(new Blob([arcFile.extraction]));
+          cache.set(name, url);
+          settle(name, url, null);
+        }
+        // eslint-disable-next-line no-await-in-loop
+        await new Promise((resolve) => { setTimeout(resolve, 0); });
+      }
+    } catch (err) {
+      jobError = err;
+      for (const name of [...waiters.keys()]) settle(name, null, err);
+    }
+  })();
+
   return sorted.map((name) => ({
     name,
     url: null,
-    load: async () => {
-      const extractor = await createExtractorFromData({ wasmBinary, data });
-      const extracted = extractor.extract({ files: [name] });
-      for (const arcFile of extracted.files) {
-        if (arcFile.fileHeader.name === name && arcFile.extraction) {
-          return URL.createObjectURL(new Blob([arcFile.extraction]));
-        }
-      }
-      throw new Error(`Não consegui extrair a página ${name} do .cbr.`);
+    load: () => {
+      if (cache.has(name)) return Promise.resolve(cache.get(name));
+      if (jobError) return Promise.reject(jobError);
+      return new Promise((resolve, reject) => {
+        const pending = waiters.get(name) || [];
+        pending.push({ resolve, reject });
+        waiters.set(name, pending);
+      });
     },
   }));
 }
