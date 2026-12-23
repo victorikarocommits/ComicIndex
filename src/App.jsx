@@ -342,9 +342,9 @@ function CloudSync({ comics, onSynced }) {
         // TERCEIRO HOMEM) ou sem número nenhum (Vingadores_Iniciativa_ANUAL):
         // o ano vira o número do episódio, e anual sem número vira episódio 1.
         let episode = nonYear.length ? nonYear[0] : NaN;
-        if (!episode && numbers.length) episode = numbers[0];
-        if (!episode && /anual|annual/i.test(file.name)) episode = 1;
-        if (!best && episode && episode <= 2099) {
+        if (Number.isNaN(episode) && numbers.length) episode = numbers[0];
+        if (Number.isNaN(episode) && best) episode = 1;
+        if (!best && !Number.isNaN(episode) && episode <= 2099) {
           // Último recurso: a pasta diz a franquia (Vingadores, X-Men…),
           // então vincula na série principal dela mais perto do ano do
           // arquivo, em vez de deixar o arquivo órfão.
@@ -359,7 +359,7 @@ function CloudSync({ comics, onSynced }) {
             if (candidates.length) { best = { comic: candidates[0].comic, rank: 0 }; fallbackLinked += 1; }
           }
         }
-        if (!best || !episode || episode > 2099) {
+        if (!best || Number.isNaN(episode) || episode > 2099) {
           if (!best) noTitle += 1; else noEpisode += 1;
           unmatched.push(file.path || file.name);
           continue;
@@ -989,7 +989,7 @@ export default function App() {
         comics: sortComics(filtered.filter((c) => c.sagas.includes(saga.name)), sort === 'az' || sort === 'za' ? sort : 'ano-asc'),
         emptyNote: 'Ainda sem entrada própria no índice do Timeline Comics.',
         emptyLink: `https://timelinecomics.blogspot.com/search?q=${encodeURIComponent(saga.original)}`,
-      }));
+      })).filter((row) => row.comics.length > 0);
     }
     if (view === 'franquias') {
       return franchises.map(([name]) => ({
@@ -1170,9 +1170,6 @@ export default function App() {
           </div>
 
           <main className="content">
-            {!state.loading && !state.error && (
-              <CloudSync comics={state.comics} onSynced={(ids) => { setCloudIds(ids); setCloudSynced(true); }} />
-            )}
             {state.loading && (
               <div className="loading">
                 <div className="spinner" aria-hidden="true" />
@@ -1210,6 +1207,9 @@ export default function App() {
                 cloudSynced={cloudSynced}
               />
             ))}
+            {!state.loading && !state.error && (
+              <CloudSync comics={state.comics} onSynced={(ids) => { setCloudIds(ids); setCloudSynced(true); }} />
+            )}
           </main>
         </>
       )}

@@ -588,3 +588,14 @@ button { font: inherit; cursor: pointer; }
   width: calc(100% * var(--zoom, 1));
   height: calc(100% * var(--zoom, 1));
 }
+
+/* Painel da nuvem discreto, no rodapé do conteúdo */
+.cloud-sync {
+  background: transparent; border: 0; border-top: 1px solid var(--line);
+  border-radius: 0; padding: 0.9rem 0.2rem 0; margin: 2.2rem 0 0;
+  opacity: 0.82;
+}
+.cloud-sync:hover { opacity: 1; }
+.cloud-head { font-size: 0.85rem; }
+.cloud-head strong { font-size: 0.85rem; }
+.cloud-head span { color: var(--muted); }
