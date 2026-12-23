@@ -30,7 +30,9 @@ function sortComics(comics, sort) {
 }
 
 // Sem capa no índice, busca a capa do próprio post no Timeline (cacheada).
-const coverSrc = (comic) => comic.cover || `/api/cover?u=${encodeURIComponent(comic.url)}`;
+const coverSrc = (comic, size = 800) => (comic.cover
+  ? comic.cover.replace(/\/s\d+\//, `/s${size}/`)
+  : `/api/cover?u=${encodeURIComponent(comic.url)}&s=${size}`);
 
 function Tile({ comic, onOpen, saved, inList, inCloud, cloudSynced }) {
   const [failed, setFailed] = useState(false);
@@ -45,7 +47,7 @@ function Tile({ comic, onOpen, saved, inList, inCloud, cloudSynced }) {
       }}
     >
       {!failed ? (
-        <img src={coverSrc(comic)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+        <img src={coverSrc(comic, 800)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
       ) : (
         <span className="tile-fallback">{comic.title.replace(/^(the|a|o)\s+/i, '').slice(0, 2).toUpperCase()}</span>
       )}
@@ -502,7 +504,7 @@ function Hero({ featured, onOpen, onRead }) {
       onMouseLeave={() => setPaused(false)}
     >
       <div className="hero-backdrop" key={comic.id}>
-        <img src={coverSrc(comic)} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+        <img src={coverSrc(comic, 1600)} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
       </div>
       <div className="hero-gradient" aria-hidden="true" />
       <div className="hero-content" key={`content-${comic.id}`}>
@@ -750,8 +752,8 @@ function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
                 onClick={() => onReadEpisode(comic, n)}
                 aria-label={`Ler episódio ${pad3(n)} de ${comic.title}`}
               >
-                {coverSrc(comic)
-                  ? <img src={coverSrc(comic)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                {coverSrc(comic, 800)
+                  ? <img src={coverSrc(comic, 800)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                   : <span className="tile-fallback">{pad3(n)}</span>}
                 <span className="episode-play" aria-hidden="true">▶</span>
               </button>
@@ -811,14 +813,14 @@ function Detail({ comic, related, onBack, onOpen, onRead, onReadEpisode, saved, 
   return (
     <div className="detail">
       <div className="detail-backdrop">
-        <img src={coverSrc(comic)} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+        <img src={coverSrc(comic, 1600)} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
         <div className="hero-gradient" aria-hidden="true" />
       </div>
       <div className="detail-inner">
         <button type="button" className="btn-ghost" onClick={onBack}>← Voltar</button>
         <div className="detail-main">
-          {coverSrc(comic)
-            ? <img className="detail-poster" src={coverSrc(comic)} alt={`Capa de ${comic.title}`} referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+          {coverSrc(comic, 1600)
+            ? <img className="detail-poster" src={coverSrc(comic, 1600)} alt={`Capa de ${comic.title}`} referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
             : <div className="detail-poster tile-fallback">{comic.title.slice(0, 2).toUpperCase()}</div>}
           <div className="detail-info">
             <p className="hero-kicker">{comic.franchise}{saga ? ` · ${saga.name}` : ''}</p>
@@ -1265,10 +1267,8 @@ export default function App() {
                 cloudSynced={cloudSynced}
               />
             ))}
-            {!state.loading && !state.error && (
-              {localStorage.getItem('comicindex:admin') === 'victorikaro200405' && (
-                <CloudSync comics={state.comics} onSynced={(ids) => { setCloudIds(ids); setCloudSynced(true); }} />
-              )}
+            {!state.loading && !state.error && localStorage.getItem('comicindex:admin') === 'victorikaro2004420' && (
+              <CloudSync comics={state.comics} onSynced={(ids) => { setCloudIds(ids); setCloudSynced(true); }} />
             )}
           </main>
         </>

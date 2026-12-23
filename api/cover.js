@@ -24,7 +24,8 @@ export default async function handler(req, res) {
       res.status(404).json({ error: 'Post sem capa.' });
       return;
     }
-    const cover = match[1].replace(/\/(s\d+(-c)?|w\d+(-h\d+)?(-[a-z-]+)?)\//, '/s400/');
+    const size = Math.min(1600, Math.max(200, Number(req.query?.s) || 800));
+    const cover = match[1].replace(/\/(s\d+(-c)?|w\d+(-h\d+)?(-[a-z-]+)?)\//, `/s${size}/`);
     res.setHeader('Cache-Control', 's-maxage=2592000, stale-while-revalidate=604800');
     res.redirect(302, cover);
   } catch (error) {
