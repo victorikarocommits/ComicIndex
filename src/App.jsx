@@ -199,7 +199,7 @@ function CloudSync({ comics, onSynced }) {
       const stop = new Set(['the', 'a', 'o', 'de', 'da', 'do', 'e', 'vs', 'vol', 'volume', 'marvel']);
       const catalog = comics.map((comic) => ({
         comic,
-        tokens: normalize(comic.title).split(' ').filter((w) => w.length > 2 && !stop.has(w)),
+        tokens: normalize(comic.title).split(' ').filter((w) => w.length > 2 && !stop.has(w)).map((w) => (w === 'children' ? 'childrens' : w)),
         brTokens: normalize(comic.brTitle || '').split(' ').filter((w) => w.length > 2 && !stop.has(w)),
       })).filter((entry) => entry.tokens.length);
       const links = { ...loadDriveLinks() };
@@ -236,7 +236,7 @@ function CloudSync({ comics, onSynced }) {
         ['saga da fenix negra', 'dark phoenix saga'], ['dias de um futuro esquecido', 'days of future past'],
         ['massacre de mutantes', 'mutant massacre'], ['planeta hulk', 'planet hulk'],
         ['hulk contra o mundo', 'world war hulk'], ['cerco', 'siege'], ['inferno', 'inferno'],
-        ['atos de vinganca', 'acts of vengeance'], ['saga do clone', 'clone saga'],
+        ['atos de vinganca', 'acts of vengeance'], ['saga do clone', 'clone saga'], ['cruzada da inocencia', 'childrens crusade'], ['cruzada infantil', 'childrens crusade'],
       ];
 
       // Mapa manual: pasta da coleção dele (nome em PT, como ele organiza)
@@ -323,7 +323,7 @@ function CloudSync({ comics, onSynced }) {
         const segmentTokens = segments.map((segment, i) => ({
           tokens: new Set(withAliases(segment).split(' ')),
           text: withAliases(segment),
-          weight: i === segments.length - 1 ? 3 : i === segments.length - 2 ? 4 : 1,
+          weight: i === segments.length - 1 ? 6 : i === segments.length - 2 ? 3 : 1,
         }));
         const yearsInPath = [...(file.path || file.name).matchAll(/\b(19\d\d|20\d\d)\b/g)].map((m) => Number(m[1]));
         const fileYear = yearsInPath.length ? yearsInPath[yearsInPath.length - 1] : null;
