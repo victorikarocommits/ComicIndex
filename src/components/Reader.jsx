@@ -127,7 +127,7 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
         setFileName(record.name || '');
         const file = new File([record.blob], record.name || 'quadrinho.cbz', { type: record.type || '' });
         openPages([file]);
-      } else if (driveFile && getDriveToken()) {
+      } else if (driveFile) {
         openFromCloud();
       } else {
         setStatus('empty');
@@ -293,11 +293,6 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
             visualizador, com zoom e virada de página.
           </p>
           {error && <p className="reader-error">{error}</p>}
-          {driveFile && (
-            <button type="button" className="btn-primary" onClick={openFromCloud}>
-              ☁ Abrir da minha nuvem ({driveFile.name})
-            </button>
-          )}
           <label className={driveFile ? 'btn-ghost file-label' : 'btn-primary file-label'}>
             Escolher arquivo
             <input type="file" accept=".cbz,.cbr,.zip,.pdf,image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
