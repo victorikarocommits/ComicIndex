@@ -72,7 +72,7 @@ async function pagesFromFiles(files) {
   return images.map((f) => ({ name: f.name, url: URL.createObjectURL(f) }));
 }
 
-export default function Reader({ comic, storageId, episodeLabel, driveFile, onClose, onLibraryChange }) {
+export default function Reader({ comic, storageId, episodeLabel, driveFile, onClose, onLibraryChange, nextEpisode }) {
   const libraryId = storageId || comic.id;
   const [pages, setPages] = useState([]);
   const [page, setPage] = useState(0);
@@ -443,6 +443,11 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
             <span>
               Página {page + 1}{double && pages[page + 1] ? `–${page + 2}` : ''} de {pages.length}
             </span>
+            {nextEpisode && (
+              <button type="button" className="reader-btn next-episode" onClick={nextEpisode.onClick}>
+                Próximo episódio {String(nextEpisode.episode).padStart(3, '0')} ▶
+              </button>
+            )}
             <button
               type="button"
               className="reader-btn subtle"

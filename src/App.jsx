@@ -1357,6 +1357,17 @@ export default function App() {
           driveFile={loadDriveLinks()[reading.episode ? episodeKey(reading.comic.id, reading.episode) : reading.comic.id] || null}
           onClose={() => setReading(null)}
           onLibraryChange={refreshLibrary}
+          nextEpisode={(() => {
+            if (!reading.episode) return null;
+            const links = loadDriveLinks();
+            const prefix = `${reading.comic.id}#ep`;
+            const next = Object.keys(links)
+              .filter((key) => key.startsWith(prefix))
+              .map((key) => Number(key.slice(prefix.length)))
+              .filter((ep) => ep > reading.episode)
+              .sort((a, b) => a - b)[0];
+            return next ? { episode: next, onClick: () => setReading({ comic: reading.comic, episode: next }) } : null;
+          })()}
         />
       )}
     </div>

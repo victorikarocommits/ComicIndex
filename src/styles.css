@@ -686,3 +686,5 @@ button { font: inherit; cursor: pointer; }
 }
 
 .book { touch-action: none; }
+
+.reader-btn.next-episode { background: #fff; color: #040714; font-weight: 700; }
