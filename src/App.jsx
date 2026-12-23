@@ -245,41 +245,41 @@ function CloudSync({ comics, onSynced }) {
       // nos nomes traduzidos e nos volumes.
       const MANUAL_MAP = [
         // Séries principais (nome da pasta em PT -> título original)
-        ['os vingadores', 'Avengers'], ['vingadores', 'Avengers'],
+        
         ['novos vingadores', 'New Avengers'], ['poderosos vingadores', 'Mighty Avengers'],
         ['vingadores secretos', 'Secret Avengers'], ['jovens vingadores', 'Young Avengers'],
         ['vingadores a iniciativa', 'Avengers: The Initiative'], ['a iniciativa', 'Avengers: The Initiative'],
         ['vingadores sombrios', 'Dark Avengers'], ['vingadores da costa oeste', 'West Coast Avengers'],
         ['supremos', 'The Ultimates'], ['ultimates', 'The Ultimates'],
-        ['x men', 'X-Men'], ['fabulosos x men', 'Uncanny X-Men'], ['novos x men', 'New X-Men'],
+         ['fabulosos x men', 'Uncanny X-Men'], ['novos x men', 'New X-Men'],
         ['x men legado', 'X-Men: Legacy'], ['x force', 'X-Force'], ['x factor', 'X-Factor'],
         ['novos mutantes', 'New Mutants'], ['geracao x', 'Generation X'], ['excalibur', 'Excalibur'],
-        ['arma x', 'Weapon X'], ['wolverine', 'Wolverine'], ['deadpool', 'Deadpool'],
-        ['cable', 'Cable'], ['gambit', 'Gambit'], ['tempestade', 'Storm'], ['ciclope', 'Cyclops'],
+        ['arma x', 'Weapon X'], 
+        
         ['homem aranha', 'The Amazing Spider-Man'], ['espetacular homem aranha', 'The Spectacular Spider-Man'],
         ['teia do homem aranha', 'Web of Spider-Man'], ['homem aranha supremo', 'Ultimate Spider-Man'],
-        ['homem aranha 2099', 'Spider-Man 2099'], ['venom', 'Venom'], ['carnificina', 'Carnage'],
+        ['homem aranha 2099', 'Spider-Man 2099'], 
         ['quarteto fantastico', 'Fantastic Four'], ['surfista prateado', 'Silver Surfer'],
-        ['coisa', 'The Thing'], ['tocha humana', 'Human Torch'], ['namor', 'Namor'],
+        
         ['capitao america', 'Captain America'], ['soldado invernal', 'Winter Soldier'],
-        ['falcao', 'Falcon'], ['homem de ferro', 'Iron Man'], ['maquina de combate', 'War Machine'],
-        ['thor', 'Thor'], ['loki', 'Loki'], ['hulk', 'The Incredible Hulk'],
+         ['homem de ferro', 'Iron Man'], ['maquina de combate', 'War Machine'],
+        
         ['mulher hulk', 'She-Hulk'], ['hulk vermelho', 'Red Hulk'],
         ['demolidor', 'Daredevil'], ['justiceiro', 'The Punisher'], ['luke cage', 'Luke Cage'],
         ['jessica jones', 'Jessica Jones'], ['punho de ferro', 'Iron Fist'],
         ['defensores', 'The Defenders'], ['cavaleiro da lua', 'Moon Knight'], ['elektra', 'Elektra'],
         ['doutor estranho', 'Doctor Strange'], ['motoqueiro fantasma', 'Ghost Rider'],
-        ['blade', 'Blade'], ['feiticeira escarlate', 'Scarlet Witch'], ['visao', 'Vision'],
+        ['blade', 'Blade'], ['feiticeira escarlate', 'Scarlet Witch'], 
         ['pantera negra', 'Black Panther'], ['guardioes da galaxia', 'Guardians of the Galaxy'],
-        ['nova', 'Nova'], ['capita marvel', 'Captain Marvel'], ['ms marvel', 'Ms. Marvel'],
+         ['capita marvel', 'Captain Marvel'], ['ms marvel', 'Ms. Marvel'],
         ['viuva negra', 'Black Widow'], ['gaviao arqueiro', 'Hawkeye'],
-        ['homem formiga', 'Ant-Man'], ['vespa', 'The Wasp'], ['shield', 'S.H.I.E.L.D.'],
+        ['homem formiga', 'Ant-Man'],  
         ['nick fury', 'Nick Fury'], ['inumanos', 'Inhumans'], ['eternos', 'Eternals'],
-        ['conan', 'Conan the Barbarian'], ['transformers', 'Transformers'],
-        ['star wars', 'Star Wars'], ['marvel team up', 'Marvel Team-Up'],
-        ['marvel two in one', 'Marvel Two-in-One'], ['what if', 'What If'], ['e se', 'What If'],
+        
+         ['marvel team up', 'Marvel Team-Up'],
+        ['marvel two in one', 'Marvel Two-in-One'], ['what if', 'What If'], 
         ['marvel zombies', 'Marvel Zombies'], ['zumbis marvel', 'Marvel Zombies'],
-        ['1602', 'Marvel 1602'], ['marvel 1602', 'Marvel 1602'],
+        
       ];
       // Sagas: nome PT, nome original e apelidos -> entrada principal da saga.
       for (const saga of SAGAS) {
