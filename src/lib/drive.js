@@ -131,7 +131,7 @@ export async function loadDefaultLink() {
       return res.ok ? (await res.text()).trim() : '';
     }));
     if (parts.some((part) => !part)) return null;
-    const bytes = Uint8Array.from(atob(parts.join('')), (c) => c.charCodeAt(0));
+    const bytes = Uint8Array.from(atob(filled.join('')), (c) => c.charCodeAt(0));
     const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
     const payload = JSON.parse(text);
     if (payload.app !== 'comicindex' || !payload.links || !Object.keys(payload.links).length) return null;
@@ -226,8 +226,9 @@ export async function loadCollection() {
       const res = await fetch(`/colecao-${i}.b64`, { cache: 'no-store' });
       return res.ok ? (await res.text()).trim() : '';
     }));
-    if (parts.some((part) => !part)) return [];
-    const bytes = Uint8Array.from(atob(parts.join('')), (c) => c.charCodeAt(0));
+    const filled = parts.filter(Boolean);
+    if (!filled.length) return [];
+    const bytes = Uint8Array.from(atob(filled.join('')), (c) => c.charCodeAt(0));
     const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
     return JSON.parse(text).entries || [];
   } catch { return []; }
