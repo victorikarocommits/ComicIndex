@@ -4,7 +4,7 @@ import { listSavedComicIds, loadAllProgress, loadMyList, saveComicFile, saveMyLi
 import Reader from './components/Reader.jsx';
 import {
   connectDrive, getDriveClientId, getDriveFolder, listDriveFolderComics, loadCloudComicIds,
-  loadCollection, loadDefaultLink, loadDriveLinks, parseDriveFolderId, saveCloudComicIds, saveDriveLinks, searchDriveComics,
+  downloadDriveFile, loadCollection, loadDefaultLink, loadDriveLinks, parseDriveFolderId, saveCloudComicIds, saveDriveLinks, searchDriveComics,
   setDriveClientId, setDriveFolder,
 } from './lib/drive.js';
 
@@ -780,7 +780,8 @@ function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
       <div className="episode-list">
         {episodes.map((n) => {
           const inCloud = Boolean(driveLinks[episodeKey(comic.id, n)]);
-          const saved = savedIds.has(episodeKey(comic.id, n)) || inCloud;
+          const offline = savedIds.has(episodeKey(comic.id, n));
+          const saved = offline || inCloud;
           return (
             <article key={n} className="episode">
               <button
@@ -810,6 +811,29 @@ function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
                 <button type="button" className={saved ? 'btn-primary' : 'btn-ghost'} onClick={() => onReadEpisode(comic, n)}>
                   ▶ {saved ? 'Continuar' : 'Ler aqui'}
                 </button>
+                {inCloud && (offline
+                  ? <span className="btn-ghost offline-done">⬇ No aparelho</span>
+                  : (
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={async (e) => {
+                        const btn = e.currentTarget;
+                        btn.disabled = true; btn.textContent = 'Baixando…';
+                        try {
+                          const file = await downloadDriveFile(driveLinks[episodeKey(comic.id, n)]);
+                          await saveComicFile(episodeKey(comic.id, n), file);
+                          onLibraryChange?.();
+                          setBulkFeedback(`Episódio ${pad3(n)} baixado — fica salvo no aparelho pra ler offline.`);
+                        } catch {
+                          btn.disabled = false; btn.textContent = '⬇ Baixar offline';
+                          setBulkFeedback('Não consegui baixar esse episódio agora. Tenta de novo.');
+                        }
+                      }}
+                    >
+                      ⬇ Baixar offline
+                    </button>
+                  ))}
                 <a className="btn-ghost" href={comic.url} target="_blank" rel="noreferrer">No Timeline ↗</a>
               </div>
             </article>
