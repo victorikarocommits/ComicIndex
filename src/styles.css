@@ -624,3 +624,15 @@ button { font: inherit; cursor: pointer; }
 .brand-tile:hover { transform: scale(1.045); border-color: #fff; background: linear-gradient(180deg, #3a3f4f, #232733); }
 .brand-tile.marvel { background: #e62429; font-style: normal; letter-spacing: 0.08em; }
 @media (max-width: 760px) { .brand-row { grid-template-columns: repeat(3, 1fr); } }
+
+/* Hero: capa original é pequena (250px) — fundo desfocado + pôster nítido */
+.hero-backdrop img { filter: blur(22px) saturate(1.25) brightness(0.62); transform: scale(1.25); }
+.hero-poster {
+  position: absolute; z-index: 1;
+  right: clamp(2rem, 7vw, 7rem); bottom: 4.2rem;
+  height: min(68vh, 560px); aspect-ratio: 2 / 3; object-fit: cover;
+  border-radius: 0.7rem; border: 1px solid rgba(249,249,249,.35);
+  box-shadow: 0 30px 80px rgba(0,0,0,.75);
+  animation: hero-rise 0.7s ease both;
+}
+@media (max-width: 900px) { .hero-poster { display: none; } }

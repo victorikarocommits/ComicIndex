@@ -507,6 +507,7 @@ function Hero({ featured, onOpen, onRead }) {
         <img src={coverSrc(comic, 1600)} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
       </div>
       <div className="hero-gradient" aria-hidden="true" />
+      <img className="hero-poster" key={`poster-${comic.id}`} src={coverSrc(comic, 800)} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
       <div className="hero-content" key={`content-${comic.id}`}>
         <p className="hero-kicker">{saga ? `Saga · ${saga.year}` : 'Marvel Comics'}</p>
         <h1>{saga ? saga.name : comic.title}</h1>
