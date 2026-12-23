@@ -106,9 +106,36 @@ export async function searchDriveComics(words) {
 }
 
 export async function downloadDriveFile(file) {
+  // Pasta pública ("qualquer pessoa com o link"): baixa sem login, pela
+  // ponte do próprio site. Com login ativo, usa a API do Drive direto.
+  if (!getDriveToken()) {
+    const res = await fetch(`/api/drive-file?id=${encodeURIComponent(file.id)}`, { cache: 'no-store' });
+    if (res.ok) {
+      const blob = await res.blob();
+      return new File([blob], file.name || 'quadrinho.cbz', { type: blob.type || '' });
+    }
+  }
   const res = await driveFetch(`files/${encodeURIComponent(file.id)}?alt=media`);
   const blob = await res.blob();
   return new File([blob], file.name || 'quadrinho.cbz', { type: blob.type || '' });
+}
+
+// Vínculo padrão embutido no site pelo admin: quem abre já vê tags e lê
+// sem logar nem importar nada. Só aplica se este navegador ainda não tem
+// vínculo próprio.
+export async function loadDefaultLink() {
+  try {
+    if (Object.keys(loadDriveLinks()).length) return null;
+    const res = await fetch('/vinculo.json', { cache: 'no-store' });
+    if (!res.ok) return null;
+    const payload = await res.json();
+    if (payload.app !== 'comicindex' || !payload.links || !Object.keys(payload.links).length) return null;
+    saveDriveLinks(payload.links);
+    const ids = new Set(payload.cloudIds || []);
+    saveCloudComicIds(ids);
+    localStorage.setItem('comicindex:cloud-synced', '1');
+    return ids;
+  } catch { return null; }
 }
 
 const FOLDER_KEY = 'comicindex:drive-folder';

@@ -4,7 +4,7 @@ import { listSavedComicIds, loadAllProgress, loadMyList, saveComicFile, saveMyLi
 import Reader from './components/Reader.jsx';
 import {
   connectDrive, getDriveClientId, getDriveFolder, listDriveFolderComics, loadCloudComicIds,
-  loadDriveLinks, parseDriveFolderId, saveCloudComicIds, saveDriveLinks, searchDriveComics,
+  loadDefaultLink, loadDriveLinks, parseDriveFolderId, saveCloudComicIds, saveDriveLinks, searchDriveComics,
   setDriveClientId, setDriveFolder,
 } from './lib/drive.js';
 
@@ -883,6 +883,9 @@ export default function App() {
   const [reading, setReading] = useState(null);
   const [savedIds, setSavedIds] = useState(new Set());
   const [cloudIds, setCloudIds] = useState(() => loadCloudComicIds());
+  useEffect(() => {
+    loadDefaultLink().then((ids) => { if (ids) setCloudIds(ids); });
+  }, []);
   const [cloudSynced, setCloudSynced] = useState(() => localStorage.getItem('comicindex:cloud-synced') === '1' || loadCloudComicIds().size > 0);
   const [myList, setMyList] = useState(() => loadMyList());
   const [scrolled, setScrolled] = useState(false);
