@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ERAS, SAGAS, franchiseFor, loadCatalog, normalize } from './lib/catalog.js';
-import { listSavedComicIds, loadMyList, saveComicFile, saveMyList } from './lib/library.js';
+import { listSavedComicIds, loadAllProgress, loadMyList, saveComicFile, saveMyList } from './lib/library.js';
 import Reader from './components/Reader.jsx';
 import {
   connectDrive, getDriveClientId, getDriveFolder, listDriveFolderComics, loadCloudComicIds,
@@ -10,6 +10,7 @@ import {
 
 const VIEWS = [
   { id: 'inicio', label: 'Início', path: '/' },
+  { id: 'continuar-lendo', label: 'Continuar lendo', path: '/continuar-lendo' },
   { id: 'lancamento', label: 'Ordem de lançamento', path: '/lancamento' },
   { id: 'sagas', label: 'Sagas', path: '/sagas' },
   { id: 'franquias', label: 'Franquias', path: '/franquias' },
@@ -568,24 +569,32 @@ function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
       if (clientIdInput.trim()) setDriveClientId(clientIdInput);
       await connectDrive();
       const stop = new Set(['the', 'a', 'o', 'de', 'da', 'do', 'e', 'vs', 'vol', 'volume']);
-      const words = normalize(comic.title).split(' ').filter((w) => w.length > 2 && !stop.has(w)).slice(0, 3);
-      let files = await searchDriveComics(words);
-      if (!files.length && words.length > 1) files = await searchDriveComics(words.slice(0, 2));
-      if (!files.length && comic.brTitle) {
-        const brWords = normalize(comic.brTitle).split(' ').filter((w) => w.length > 2 && !stop.has(w)).slice(0, 3);
-        files = await searchDriveComics(brWords);
+      const wordsOf = (text) => normalize(text || '').split(' ').filter((w) => w.length > 2 && !stop.has(w)).slice(0, 3);
+      // Busca pelo título original, pelo título no Brasil e pelo nome PT da
+      // saga (ex.: Secret Invasion também é "Invasão Secreta" na pasta dele).
+      const sagaNames = SAGAS.filter((s) => comic.sagas?.includes(s.name)).map((s) => s.name);
+      const queries = [wordsOf(comic.title), wordsOf(comic.brTitle), ...sagaNames.map(wordsOf)]
+        .filter((words) => words.length);
+      const seen = new Set();
+      const files = [];
+      for (const words of queries) {
+        // eslint-disable-next-line no-await-in-loop
+        for (const file of await searchDriveComics(words)) {
+          if (!seen.has(file.id)) { seen.add(file.id); files.push(file); }
+        }
       }
       if (!files.length) {
-        setBulkFeedback(`Não achei arquivos de "${comic.title}" (.cbz/.zip/.pdf) no teu Drive. Confere se o nome do arquivo tem o título da série.`);
+        setBulkFeedback(`Não achei arquivos de "${comic.title}"${comic.brTitle ? ` / "${comic.brTitle}"` : ''} (.cbz/.cbr/.zip/.pdf) no teu Drive. Confere se o nome do arquivo tem o título da série.`);
         return;
       }
       const next = { ...loadDriveLinks() };
       let linked = 0;
       let highest = count;
       for (const file of files) {
-        const numbers = file.name.replace(/\.[^.]+$/, '').match(/\d+/g) || [];
-        const episode = numbers.length ? Number(numbers[numbers.length - 1]) : NaN;
-        if (!episode || episode > 999 || (numbers.length === 1 && episode >= 1939)) continue;
+        const numbers = (file.name.replace(/\.[^.]+$/, '').match(/\d+/g) || []).map(Number);
+        const nonYear = numbers.filter((n) => n < 1939 || n > 2099);
+        let episode = nonYear.length ? nonYear[0] : (numbers.length ? numbers[0] : 1);
+        if (episode > 2099) continue;
         next[episodeKey(comic.id, episode)] = { id: file.id, name: file.name };
         linked += 1;
         highest = Math.max(highest, episode);
@@ -998,6 +1007,26 @@ export default function App() {
         comics: sortComics(filtered.filter((c) => c.franchise === name), sort),
       })).filter((row) => row.comics.length);
     }
+    if (view === 'continuar-lendo') {
+      const progress = loadAllProgress().sort((a, b) => b.at - a.at);
+      const byComic = new Map();
+      for (const entry of progress) {
+        const comicId = entry.id.split('#ep')[0];
+        if (!byComic.has(comicId)) byComic.set(comicId, entry);
+      }
+      const reading = [...byComic.keys()]
+        .map((id) => state.comics.find((c) => c.id === id))
+        .filter(Boolean)
+        .filter((c) => filtered.includes(c));
+      const library = state.comics.filter((c) => savedIds.has(c.id) && !byComic.has(c.id) && filtered.includes(c));
+      return [{
+        key: 'continuar-lendo',
+        title: 'Continuar lendo',
+        subtitle: 'de onde tu parou, mais recente primeiro',
+        comics: [...reading, ...library],
+        emptyNote: 'Nada em andamento ainda — abre um quadrinho, lê um pouco e ele aparece aqui pra continuar depois.',
+      }];
+    }
     if (view === 'minha-lista') {
       return [{
         key: 'minha-lista',
@@ -1077,6 +1106,13 @@ export default function App() {
   // vinculado), depois a biblioteca local; se não tiver em nenhum dos dois,
   // abre o post no Timeline.
   const readSmart = (comic) => {
+    const inProgress = loadAllProgress()
+      .filter((entry) => entry.id.startsWith(`${comic.id}#ep`))
+      .sort((a, b) => b.at - a.at)[0];
+    if (inProgress) {
+      readComic(comic, Number(inProgress.id.split('#ep')[1]) || null);
+      return;
+    }
     const links = loadDriveLinks();
     const linkedEpisodes = Object.keys(links)
       .filter((key) => key.startsWith(`${comic.id}#ep`))

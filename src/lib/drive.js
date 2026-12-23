@@ -93,7 +93,7 @@ export async function searchDriveComics(words) {
   const clean = words.map((w) => w.replace(/'/g, '')).filter(Boolean);
   if (!clean.length) return [];
   const nameClauses = clean.map((w) => `name contains '${w}'`).join(' and ');
-  const q = `trashed = false and (${nameClauses}) and (name contains '.cbz' or name contains '.zip' or name contains '.pdf')`;
+  const q = `trashed = false and (${nameClauses}) and (name contains '.cbz' or name contains '.cbr' or name contains '.zip' or name contains '.pdf')`;
   const params = new URLSearchParams({
     q,
     fields: 'files(id,name,mimeType,size)',

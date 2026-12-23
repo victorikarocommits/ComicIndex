@@ -69,17 +69,23 @@ export function saveMyList(set) {
   localStorage.setItem(LIST_KEY, JSON.stringify([...set]));
 }
 
-export function loadProgress(comicId) {
+export function loadAllProgress() {
   try {
     const all = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}');
-    return all[comicId] || 0;
-  } catch { return 0; }
+    return Object.entries(all).map(([id, value]) => (
+      typeof value === 'number' ? { id, page: value, at: 0 } : { id, page: value?.page || 0, at: value?.at || 0 }
+    ));
+  } catch { return []; }
+}
+
+export function loadProgress(comicId) {
+  return loadAllProgress().find((entry) => entry.id === comicId)?.page || 0;
 }
 
 export function saveProgress(comicId, page) {
   try {
     const all = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}');
-    all[comicId] = page;
+    all[comicId] = { page, at: Date.now() };
     localStorage.setItem(PROGRESS_KEY, JSON.stringify(all));
   } catch { /* sem espaço, ignora */ }
 }
