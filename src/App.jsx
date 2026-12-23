@@ -964,13 +964,6 @@ export default function App() {
         comics: sortComics(state.comics.filter((c) => c.franchise === name), 'ano-asc'),
       }));
       return [
-        ...(cloudIds.size ? [{
-          key: 'disponivel-comicindex',
-          title: '☁ Disponível no ComicIndex',
-          subtitle: 'da tua nuvem, prontos pra ler aqui',
-          featured: true,
-          comics: sortComics(state.comics.filter((c) => cloudIds.has(c.id)), 'az'),
-        }] : []),
         ...(savedIds.size ? [{
           key: 'biblioteca',
           title: 'Continuar lendo',
