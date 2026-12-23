@@ -12,8 +12,14 @@ const CLIENT_ID_KEY = 'comicindex:drive-client-id';
 const LINKS_KEY = 'comicindex:drive-files';
 const TOKEN_KEY = 'comicindex:drive-token';
 
+// Client ID do projeto Google Cloud do Victor. Client ID OAuth de app da
+// Web é identificador público (não é segredo) — pode ficar no código pra
+// ele não precisar colar em cada navegador. Se ele colar outro no painel,
+// o dele tem prioridade.
+const DEFAULT_CLIENT_ID = '117274785661-li9c4sv6b6ad8ags0oqrvjlq1jeq2id8.apps.googleusercontent.com';
+
 export function getDriveClientId() {
-  return localStorage.getItem(CLIENT_ID_KEY) || '';
+  return localStorage.getItem(CLIENT_ID_KEY) || DEFAULT_CLIENT_ID;
 }
 
 export function setDriveClientId(value) {
