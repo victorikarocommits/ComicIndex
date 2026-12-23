@@ -236,7 +236,9 @@ function CloudSync({ comics, onSynced }) {
         ['saga da fenix negra', 'dark phoenix saga'], ['dias de um futuro esquecido', 'days of future past'],
         ['massacre de mutantes', 'mutant massacre'], ['planeta hulk', 'planet hulk'],
         ['hulk contra o mundo', 'world war hulk'], ['cerco', 'siege'], ['inferno', 'inferno'],
-        ['atos de vinganca', 'acts of vengeance'], ['saga do clone', 'clone saga'], ['cruzada da inocencia', 'childrens crusade'], ['cruzada infantil', 'childrens crusade'],
+        ['atos de vinganca', 'acts of vengeance'], ['saga do clone', 'clone saga'], ['cruzada da inocencia', 'childrens crusade'], ['cruzada infantil', 'childrens crusade'], ['o proprio medo', 'fear itself'],
+  ['herois despedacados', 'avengers disassembled'], ['era heroica', 'heroic age'],
+  ['terra x', 'earth x'], ['o que aconteceria se', 'what if'], ['mutante x', 'mutant x'],
       ];
 
       // Mapa manual: pasta da coleção dele (nome em PT, como ele organiza)
@@ -353,15 +355,16 @@ function CloudSync({ comics, onSynced }) {
         // Mapa manual só quando nenhum título específico casou bem, e só
         // olhando os segmentos profundos (saga/série), não a pasta-mãe.
         if (!best || best.rank < 260) {
-          const deepPath = segments.slice(-2).map(withAliases).join(' ');
+          const deepPath = segments.map(withAliases).join(' ');
           const manual = manualMatch(deepPath, fileYear);
           if (manual) best = { comic: manual, rank: 1000 };
         }
         const numbers = (file.name.replace(/\.[^.]+$/, '').match(/\d+/g) || []).map(Number);
         const nonYear = numbers.filter((n) => n < 1939 || n > 2099);
         let episode = nonYear.length ? nonYear[0] : NaN;
-        if (Number.isNaN(episode) && numbers.length) episode = numbers[0];
+        if (Number.isNaN(episode) && numbers.length && /anual|annual/i.test(file.path || file.name)) episode = numbers[0];
         if (Number.isNaN(episode) && best) episode = 1;
+        if (episode > 1200) episode = 1;
         if (!best || Number.isNaN(episode) || episode > 2099) {
           if (!best) noTitle += 1; else noEpisode += 1;
           unmatched.push(file.path || file.name);
