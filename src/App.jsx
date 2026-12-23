@@ -1049,7 +1049,12 @@ export default function App() {
   const rows = useMemo(() => {
     const searching = Boolean(query) || status !== 'all' || decade !== 'all' || franchise !== 'all';
     if (searching) {
-      return [{ key: 'busca', title: 'Resultados', comics: sortComics(filtered, sort) }];
+      const ordered = sortComics(filtered, sort);
+      // Na pesquisa, quem tá Disponível no ComicIndex vem primeiro.
+      const comics = query
+        ? [...ordered.filter((c) => cloudIds.has(c.id)), ...ordered.filter((c) => !cloudIds.has(c.id))]
+        : ordered;
+      return [{ key: 'busca', title: 'Resultados', comics }];
     }
     if (view === 'inicio') {
       const complete = sortComics(state.comics.filter((c) => c.status === 'complete' && c.cover), 'ano-desc').slice(0, 40);
