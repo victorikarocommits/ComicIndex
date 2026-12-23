@@ -320,8 +320,7 @@ function Hero({ featured, onOpen, onRead }) {
         </p>
         {saga?.blurb && <p className="hero-blurb">{saga.blurb}</p>}
         <div className="hero-actions">
-          <a className="btn-primary big" href={comic.url} target="_blank" rel="noreferrer">▶ Ler no Timeline</a>
-          <button type="button" className="btn-ghost big" onClick={() => onRead(comic)}>Ler arquivo meu aqui</button>
+          <button type="button" className="btn-primary big" onClick={() => onRead(comic)}>▶ Ler aqui</button>
           <button type="button" className="btn-ghost big" onClick={() => onOpen(comic)}>Detalhes</button>
         </div>
       </div>
@@ -626,11 +625,8 @@ function Detail({ comic, related, onBack, onOpen, onRead, onReadEpisode, saved, 
             </p>
             {saga?.blurb && <p className="hero-blurb">{saga.blurb}</p>}
             <div className="hero-actions">
-              <a className="btn-primary big" href={comic.url} target="_blank" rel="noreferrer">
-                ▶ Ler no Timeline
-              </a>
-              <button type="button" className="btn-ghost big" onClick={() => onRead(comic)}>
-                {saved ? 'Continuar no leitor daqui' : 'Ler arquivo meu aqui'}
+              <button type="button" className="btn-primary big" onClick={() => onRead(comic)}>
+                ▶ Ler aqui
               </button>
               <button type="button" className="btn-ghost big" onClick={() => onToggleList(comic.id)}>
                 {inList ? '✓ Na minha lista' : '+ Minha lista'}
@@ -641,9 +637,11 @@ function Detail({ comic, related, onBack, onOpen, onRead, onReadEpisode, saved, 
               {shared && <span className="share-feedback">{shared}</span>}
             </div>
             <p className="detail-note">
-              {saved
-                ? 'O “Ler no Timeline” abre o post do quadrinho lá, onde fica o link de leitura dele. O arquivo que você guardou aqui continua na tua biblioteca local, no botão do leitor.'
-                : 'O “Ler no Timeline” abre o post do quadrinho lá, onde fica o link de leitura dele. Se você já tiver o arquivo (.cbz, .zip, .pdf ou imagens), o leitor daqui abre ele com zoom e virada de página e guarda no teu navegador.'}
+              {inCloud
+                ? 'Tá na tua nuvem: o “Ler aqui” abre direto no leitor, baixando o episódio do teu Drive sem guardar nada no aparelho.'
+                : saved
+                  ? 'O “Ler aqui” abre o arquivo que você guardou neste navegador, direto no leitor.'
+                  : 'O “Ler aqui” confere tua nuvem e tua biblioteca: se não tiver o arquivo, abre o post no Timeline, onde fica o link de leitura dele.'}
             </p>
           </div>
         </div>
@@ -878,6 +876,21 @@ export default function App() {
   }, [selected]);
   const readComic = (comic, episode = null) => setReading({ comic, episode });
 
+  // Botão principal "Ler aqui": confere a nuvem primeiro (primeiro episódio
+  // vinculado), depois a biblioteca local; se não tiver em nenhum dos dois,
+  // abre o post no Timeline.
+  const readSmart = (comic) => {
+    const links = loadDriveLinks();
+    const linkedEpisodes = Object.keys(links)
+      .filter((key) => key.startsWith(`${comic.id}#ep`))
+      .map((key) => Number(key.split('#ep')[1]))
+      .filter(Boolean)
+      .sort((a, b) => a - b);
+    if (linkedEpisodes.length) { readComic(comic, linkedEpisodes[0]); return; }
+    if (savedIds.has(comic.id)) { readComic(comic); return; }
+    window.open(comic.url, '_blank', 'noopener,noreferrer');
+  };
+
   return (
     <div className="app">
       <header className={`topnav${scrolled || selected ? ' solid' : ''}`}>
@@ -913,7 +926,7 @@ export default function App() {
           related={related}
           onBack={() => goView(view)}
           onOpen={openComic}
-          onRead={readComic}
+          onRead={readSmart}
           onReadEpisode={readComic}
           saved={savedIds.has(selected.id)}
           savedIds={savedIds}
@@ -926,7 +939,7 @@ export default function App() {
       ) : (
         <>
           {view === 'inicio' && !query && !state.loading && (
-            <Hero featured={featured} onOpen={openComic} onRead={readComic} />
+            <Hero featured={featured} onOpen={openComic} onRead={readSmart} />
           )}
 
           <div className={`filters-bar${view === 'inicio' && !query ? ' overlap' : ''}`}>
