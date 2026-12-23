@@ -205,9 +205,14 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
     openPages([...files], { save: true });
   };
 
-  const toggleFullscreen = () => {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else rootRef.current?.requestFullscreen?.();
+  const [fullPage, setFullPage] = useState(false);
+  const toggleFullscreen = async () => {
+    // Celular: página ocupando a tela toda. Tenta fullscreen nativo e,
+    // se o navegador não deixar, usa o modo página cheia do próprio leitor.
+    if (document.fullscreenElement) { document.exitFullscreen(); setFullPage(false); return; }
+    if (fullPage) { setFullPage(false); return; }
+    setFullPage(true);
+    try { await rootRef.current?.requestFullscreen?.(); } catch { /* fica no modo página cheia */ }
   };
 
   const pointersRef = useRef(new Map());
@@ -286,7 +291,7 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
   const visiblePages = double ? pages.slice(page, page + 2) : pages.slice(page, page + 1);
 
   return (
-    <div className="reader" ref={rootRef} role="dialog" aria-modal="true" aria-label={`Lendo ${comic.title}`}>
+    <div className={`reader${fullPage ? ' reader-full' : ''}`} ref={rootRef} role="dialog" aria-modal="true" aria-label={`Lendo ${comic.title}`}>
       <header className="reader-bar">
         <button type="button" className="reader-btn" onClick={onClose}>← Voltar</button>
         <div className="reader-title">
