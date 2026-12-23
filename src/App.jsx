@@ -929,6 +929,7 @@ export default function App() {
   const filtered = useMemo(() => {
     const q = normalize(query);
     return state.comics.filter((comic) => {
+      if (/marvel spotlight/i.test(comic.title)) return false;
       if (status !== 'all' && comic.status !== status) return false;
       if (franchise !== 'all' && comic.franchise !== franchise) return false;
       if (decade !== 'all') {
