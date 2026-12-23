@@ -213,7 +213,7 @@ export default function Reader({ comic, onClose, onLibraryChange }) {
           <p>
             Arrasta o arquivo do quadrinho pra cá — <strong>.cbz</strong>, <strong>.zip</strong>,{' '}
             <strong>.pdf</strong> ou as <strong>imagens das páginas</strong>. Ele fica guardado só no
-            teu navegador, ligado a esse título: da próxima vez, o “Ler aqui” abre direto no
+            teu navegador, ligado a esse título: da próxima vez, o leitor abre direto no
             visualizador, com zoom e virada de página.
           </p>
           {error && <p className="reader-error">{error}</p>}
@@ -222,7 +222,7 @@ export default function Reader({ comic, onClose, onLibraryChange }) {
             <input type="file" accept=".cbz,.zip,.pdf,image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
           </label>
           <a className="btn-ghost" href={comic.url} target="_blank" rel="noreferrer">
-            Ainda não tenho o arquivo — abrir no Timeline Comics ↗
+            Ainda não tenho o arquivo — ler no Timeline ↗
           </a>
         </div>
       )}

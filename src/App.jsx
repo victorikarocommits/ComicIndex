@@ -126,7 +126,8 @@ function Hero({ featured, onOpen, onRead }) {
         </p>
         {saga?.blurb && <p className="hero-blurb">{saga.blurb}</p>}
         <div className="hero-actions">
-          <button type="button" className="btn-primary big" onClick={() => onRead(comic)}>▶ Ler aqui</button>
+          <a className="btn-primary big" href={comic.url} target="_blank" rel="noreferrer">▶ Ler no Timeline</a>
+          <button type="button" className="btn-ghost big" onClick={() => onRead(comic)}>Ler arquivo meu aqui</button>
           <button type="button" className="btn-ghost big" onClick={() => onOpen(comic)}>Detalhes</button>
         </div>
       </div>
@@ -173,20 +174,20 @@ function Detail({ comic, related, onBack, onOpen, onRead, saved, inList, onToggl
             </p>
             {saga?.blurb && <p className="hero-blurb">{saga.blurb}</p>}
             <div className="hero-actions">
-              <button type="button" className="btn-primary big" onClick={() => onRead(comic)}>
-                ▶ {saved ? 'Continuar lendo aqui' : 'Ler aqui'}
+              <a className="btn-primary big" href={comic.url} target="_blank" rel="noreferrer">
+                ▶ Ler no Timeline
+              </a>
+              <button type="button" className="btn-ghost big" onClick={() => onRead(comic)}>
+                {saved ? 'Continuar no leitor daqui' : 'Ler arquivo meu aqui'}
               </button>
               <button type="button" className="btn-ghost big" onClick={() => onToggleList(comic.id)}>
                 {inList ? '✓ Na minha lista' : '+ Minha lista'}
               </button>
-              <a className="btn-ghost big" href={comic.url} target="_blank" rel="noreferrer">
-                Abrir no Timeline Comics ↗
-              </a>
             </div>
             <p className="detail-note">
               {saved
-                ? 'O arquivo desse quadrinho já está na tua biblioteca local — o “Ler aqui” abre direto no visualizador.'
-                : 'No “Ler aqui” você solta o arquivo do quadrinho (.cbz, .zip, .pdf ou imagens) uma vez; ele fica guardado no teu navegador e depois abre direto no visualizador, com zoom e virada de página.'}
+                ? 'O “Ler no Timeline” abre o post do quadrinho lá, onde fica o link de leitura dele. O arquivo que você guardou aqui continua na tua biblioteca local, no botão do leitor.'
+                : 'O “Ler no Timeline” abre o post do quadrinho lá, onde fica o link de leitura dele. Se você já tiver o arquivo (.cbz, .zip, .pdf ou imagens), o leitor daqui abre ele com zoom e virada de página e guarda no teu navegador.'}
             </p>
           </div>
         </div>
