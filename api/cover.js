@@ -2,7 +2,7 @@
 // (og:image do Blogger é a capa da série) e redireciona pra ela.
 // Cada capa fica em cache na CDN por 30 dias, então o post só é lido uma vez.
 
-const POST_RE = /^https?:\/\/timelinecomics\.blogspot\.com\/\d{4}\/\d{2}\/[^"'\\s]+\\.html$/i;
+const POST_RE = /^https?:\/\/timelinecomics\.blogspot\.com\/\d{4}\/\d{2}\/[^"'\s]+\.html$/i;
 
 export default async function handler(req, res) {
   const url = String(req.query?.u || '');
