@@ -490,3 +490,5 @@ button { font: inherit; cursor: pointer; }
   .episode-thumb { width: 100%; }
   .episode-actions { flex-direction: row; flex-wrap: wrap; }
 }
+.tile { text-decoration: none; display: block; }
+.share-feedback { align-self: center; color: var(--green); font-weight: 800; word-break: break-all; }

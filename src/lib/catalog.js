@@ -123,12 +123,36 @@ export function sagasFor(comic) {
 // Enriquece cada quadrinho com era, franquia e sagas. Quando o índice não
 // traz o ano mas o título é de uma saga conhecida, usa o ano da saga para
 // ordenar (marcado como aproximado).
+export function slugify(text = '') {
+  return normalize(text).replace(/\s+/g, '-') || 'quadrinho';
+}
+
+// URL própria de cada quadrinho: /comic/<titulo>-<ano> (ex.: /comic/sentry-2018).
+// Se duas entradas gerarem o mesmo slug, as seguintes ganham -2, -3… numa
+// ordem estável (pelo id), pra link compartilhado não trocar de dono.
+function assignSlugs(comics) {
+  const groups = new Map();
+  for (const comic of comics) {
+    const base = slugify(comic.title) + (comic.year ? `-${comic.year}` : '');
+    if (!groups.has(base)) groups.set(base, []);
+    groups.get(base).push(comic);
+  }
+  const slugs = new Map();
+  for (const [base, group] of groups) {
+    [...group].sort((a, b) => String(a.id).localeCompare(String(b.id)))
+      .forEach((comic, i) => slugs.set(comic.id, i === 0 ? base : `${base}-${i + 1}`));
+  }
+  return slugs;
+}
+
 export function enrich(comics) {
+  const slugs = assignSlugs(comics);
   return comics.map((comic) => {
     const sagas = sagasFor(comic);
     const year = comic.year || sagas[0]?.year || null;
     return {
       ...comic,
+      slug: slugs.get(comic.id),
       year,
       yearApprox: !comic.year && Boolean(year),
       era: eraForYear(year),

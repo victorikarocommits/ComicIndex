@@ -4,13 +4,15 @@ import { listSavedComicIds, loadMyList, saveMyList } from './lib/library.js';
 import Reader from './components/Reader.jsx';
 
 const VIEWS = [
-  { id: 'inicio', label: 'Início' },
-  { id: 'lancamento', label: 'Ordem de lançamento' },
-  { id: 'sagas', label: 'Sagas' },
-  { id: 'franquias', label: 'Franquias' },
-  { id: 'minha-lista', label: 'Minha lista' },
-  { id: 'az', label: 'A–Z' },
+  { id: 'inicio', label: 'Início', path: '/' },
+  { id: 'lancamento', label: 'Ordem de lançamento', path: '/lancamento' },
+  { id: 'sagas', label: 'Sagas', path: '/sagas' },
+  { id: 'franquias', label: 'Franquias', path: '/franquias' },
+  { id: 'minha-lista', label: 'Minha lista', path: '/minha-lista' },
+  { id: 'az', label: 'A–Z', path: '/az' },
 ];
+const viewPath = (id) => VIEWS.find((v) => v.id === id)?.path || '/';
+const comicPath = (comic) => `/comic/${comic.slug}`;
 
 function sortComics(comics, sort) {
   const byTitle = (a, b) => a.title.localeCompare(b.title, 'pt-BR');
@@ -24,7 +26,15 @@ function sortComics(comics, sort) {
 function Tile({ comic, onOpen, saved, inList }) {
   const [failed, setFailed] = useState(false);
   return (
-    <button type="button" className="tile" onClick={() => onOpen(comic)}>
+    <a
+      className="tile"
+      href={comicPath(comic)}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        onOpen(comic);
+      }}
+    >
       {comic.cover && !failed ? (
         <img src={comic.cover} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
       ) : (
@@ -41,7 +51,7 @@ function Tile({ comic, onOpen, saved, inList }) {
       {saved && <span className="tile-badge saved">▶ na biblioteca</span>}
       {!saved && comic.status === 'complete' && <span className="tile-badge">Completo</span>}
       {inList && <span className="tile-badge list">✓</span>}
-    </button>
+    </a>
   );
 }
 
@@ -250,6 +260,24 @@ function Episodes({ comic, savedIds, onReadEpisode }) {
 
 function Detail({ comic, related, onBack, onOpen, onRead, onReadEpisode, saved, savedIds, inList, onToggleList }) {
   const saga = SAGAS.find((s) => comic.sagas.includes(s.name));
+  const [shared, setShared] = useState('');
+  const share = async () => {
+    const url = `${window.location.origin}${comicPath(comic)}`;
+    const payload = { title: `${comic.title} — ComicIndex`, text: `${comic.title}${comic.year ? ` (${comic.year})` : ''} no ComicIndex`, url };
+    try {
+      if (navigator.share) { await navigator.share(payload); return; }
+      throw new Error('sem share');
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      try {
+        await navigator.clipboard.writeText(url);
+        setShared('Link copiado!');
+      } catch {
+        setShared(url);
+      }
+      setTimeout(() => setShared(''), 3500);
+    }
+  };
   useEffect(() => { window.scrollTo({ top: 0 }); }, [comic.id]);
   return (
     <div className="detail">
@@ -283,6 +311,10 @@ function Detail({ comic, related, onBack, onOpen, onRead, onReadEpisode, saved, 
               <button type="button" className="btn-ghost big" onClick={() => onToggleList(comic.id)}>
                 {inList ? '✓ Na minha lista' : '+ Minha lista'}
               </button>
+              <button type="button" className="btn-ghost big" onClick={share}>
+                ⤴ Compartilhar
+              </button>
+              {shared && <span className="share-feedback">{shared}</span>}
             </div>
             <p className="detail-note">
               {saved
@@ -475,13 +507,48 @@ export default function App() {
     ).slice(0, 24);
   }, [selected, state.comics]);
 
-  const openComic = (comic) => setSelected(comic);
+  const navigate = (path, replace = false) => {
+    if (window.location.pathname === path) return;
+    if (replace) window.history.replaceState(null, '', path);
+    else window.history.pushState(null, '', path);
+  };
+  const openComic = (comic) => { setSelected(comic); navigate(comicPath(comic)); };
+  const goView = (id) => { setSelected(null); setView(id); navigate(viewPath(id)); };
+
+  useEffect(() => {
+    const applyRoute = () => {
+      const { pathname } = window.location;
+      const comicMatch = /^\/comic\/(.+)$/.exec(pathname);
+      if (comicMatch) {
+        if (!state.comics.length) return;
+        const slug = decodeURIComponent(comicMatch[1]).replace(/\/$/, '');
+        const comic = state.comics.find((c) => c.slug === slug);
+        if (comic) { setSelected(comic); return; }
+        setSelected(null);
+        navigate('/', true);
+        return;
+      }
+      const routeView = VIEWS.find((v) => v.path === pathname);
+      setSelected(null);
+      setView(routeView ? routeView.id : 'inicio');
+    };
+    applyRoute();
+    window.addEventListener('popstate', applyRoute);
+    return () => window.removeEventListener('popstate', applyRoute);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.comics]);
+
+  useEffect(() => {
+    document.title = selected
+      ? `${selected.title}${selected.year ? ` (${selected.year})` : ''} — ComicIndex`
+      : 'ComicIndex — Marvel por sagas e ordem de lançamento';
+  }, [selected]);
   const readComic = (comic, episode = null) => setReading({ comic, episode });
 
   return (
     <div className="app">
       <header className={`topnav${scrolled || selected ? ' solid' : ''}`}>
-        <button type="button" className="logo" onClick={() => { setSelected(null); setView('inicio'); }}>
+        <button type="button" className="logo" onClick={() => goView('inicio')}>
           COMIC<span>INDEX</span>
         </button>
         <nav className="topnav-links" aria-label="Seções">
@@ -490,7 +557,7 @@ export default function App() {
               key={item.id}
               type="button"
               className={view === item.id && !selected ? 'nav-link active' : 'nav-link'}
-              onClick={() => { setSelected(null); setView(item.id); }}
+              onClick={() => goView(item.id)}
             >
               {item.label}
             </button>
@@ -501,7 +568,7 @@ export default function App() {
             type="search"
             placeholder="Buscar título, saga, ano…"
             value={query}
-            onChange={(e) => { setQuery(e.target.value); setSelected(null); }}
+            onChange={(e) => { setQuery(e.target.value); if (selected) { setSelected(null); navigate(viewPath(view), true); } }}
             aria-label="Buscar quadrinhos"
           />
         </div>
@@ -511,7 +578,7 @@ export default function App() {
         <Detail
           comic={selected}
           related={related}
-          onBack={() => setSelected(null)}
+          onBack={() => goView(view)}
           onOpen={openComic}
           onRead={readComic}
           onReadEpisode={readComic}
