@@ -1,3 +1,4 @@
+import { gunzipSync, strFromU8 } from 'fflate';
 // Modo nuvem: os arquivos ficam no Google Drive do próprio usuário.
 // O ComicIndex guarda só o ID de cada arquivo ligado a um episódio
 // (localStorage) e, na hora de ler, baixa o episódio direto da conta dele
@@ -132,7 +133,13 @@ export async function loadDefaultLink() {
     }));
     if (parts.some((part) => !part)) return null;
     const bytes = Uint8Array.from(atob(filled.join('')), (c) => c.charCodeAt(0));
-    const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    let text;
+    try {
+      text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    } catch {
+      // WebView antigo do APK não tem DecompressionStream: infla na mão.
+      text = strFromU8(gunzipSync(bytes));
+    }
     const payload = JSON.parse(text);
     if (payload.app !== 'comicindex' || !payload.links || !Object.keys(payload.links).length) return null;
     saveDriveLinks(payload.links);
@@ -229,7 +236,13 @@ export async function loadCollection() {
     const filled = parts.filter(Boolean);
     if (!filled.length) return [];
     const bytes = Uint8Array.from(atob(filled.join('')), (c) => c.charCodeAt(0));
-    const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    let text;
+    try {
+      text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    } catch {
+      // WebView antigo do APK não tem DecompressionStream: infla na mão.
+      text = strFromU8(gunzipSync(bytes));
+    }
     return JSON.parse(text).entries || [];
   } catch { return []; }
 }
