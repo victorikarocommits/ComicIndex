@@ -684,3 +684,5 @@ button { font: inherit; cursor: pointer; }
   .filters-bar { flex-wrap: wrap; gap: 0.5rem; }
   .filters-bar select { flex: 1 1 44%; min-width: 0; }
 }
+
+.book { touch-action: none; }

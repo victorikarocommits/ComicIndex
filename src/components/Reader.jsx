@@ -210,16 +210,62 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
     else rootRef.current?.requestFullscreen?.();
   };
 
+  const pointersRef = useRef(new Map());
+  const pinchRef = useRef(null);
   const onPointerDown = (e) => {
-    if (zoom <= 1) return;
-    dragRef.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
     e.currentTarget.setPointerCapture(e.pointerId);
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointersRef.current.size === 2) {
+      const [a, b] = [...pointersRef.current.values()];
+      pinchRef.current = {
+        dist: Math.hypot(a.x - b.x, a.y - b.y),
+        zoom,
+        pan: { ...pan },
+        mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+      };
+      dragRef.current = null;
+    } else {
+      dragRef.current = { x: e.clientX - pan.x, y: e.clientY - pan.y, startX: e.clientX, startY: e.clientY, moved: false };
+    }
   };
   const onPointerMove = (e) => {
+    if (!pointersRef.current.has(e.pointerId)) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointersRef.current.size === 2 && pinchRef.current) {
+      // Pinça: zoom focado no meio dos dois dedos.
+      const [a, b] = [...pointersRef.current.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const nextZoom = Math.max(0.5, Math.min(5, pinchRef.current.zoom * (dist / pinchRef.current.dist)));
+      setZoom(+nextZoom.toFixed(3));
+      setPan({
+        x: pinchRef.current.pan.x + (mid.x - pinchRef.current.mid.x),
+        y: pinchRef.current.pan.y + (mid.y - pinchRef.current.mid.y),
+      });
+      return;
+    }
     if (!dragRef.current) return;
-    setPan({ x: e.clientX - dragRef.current.x, y: e.clientY - dragRef.current.y });
+    const dx = e.clientX - dragRef.current.startX;
+    const dy = e.clientY - dragRef.current.startY;
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) dragRef.current.moved = true;
+    if (zoom > 1) {
+      setPan({ x: e.clientX - dragRef.current.x, y: e.clientY - dragRef.current.y });
+    }
   };
-  const endDrag = () => { dragRef.current = null; };
+  const endDrag = (e) => {
+    const wasPinch = pointersRef.current.size >= 2;
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size < 2) pinchRef.current = null;
+    if (!wasPinch && dragRef.current?.moved && zoom <= 1) {
+      // Arrastar pro lado vira a página, como folhear o quadrinho.
+      const dx = e.clientX - dragRef.current.startX;
+      const dy = e.clientY - dragRef.current.startY;
+      if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        goTo(page + (dx < 0 ? step : -step), dx < 0 ? 'next' : 'prev');
+      }
+    }
+    if (!pointersRef.current.size) dragRef.current = null;
+  };
 
   useEffect(() => {
     if (status !== 'ready') return;
@@ -308,7 +354,22 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
           <div
             className="reader-stage"
             onWheel={(e) => {
-              setZoom((z) => Math.max(0.5, Math.min(4, +(z - Math.sign(e.deltaY) * 0.15).toFixed(2))));
+              const rect = e.currentTarget.getBoundingClientRect();
+              const cx = e.clientX - rect.left - rect.width / 2;
+              const cy = e.clientY - rect.top - rect.height / 2;
+              setZoom((z) => {
+                const next = Math.max(0.5, Math.min(5, +(z - Math.sign(e.deltaY) * 0.2).toFixed(3)));
+                const ratio = next / z;
+                setPan((p) => ({ x: cx - (cx - p.x) * ratio, y: cy - (cy - p.y) * ratio }));
+                return next;
+              });
+            }}
+            onMouseMove={(e) => {
+              if (zoom <= 1 || dragRef.current || e.pointerType === 'touch') return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const nx = (e.clientX - rect.left) / rect.width - 0.5;
+              const ny = (e.clientY - rect.top) / rect.height - 0.5;
+              setPan({ x: -nx * rect.width * (zoom - 1) * 0.55, y: -ny * rect.height * (zoom - 1) * 0.55 });
             }}
           >
             <button type="button" className="page-nav prev" onClick={() => goTo(page - step, 'prev')} disabled={page === 0} aria-label="Página anterior">‹</button>
