@@ -737,3 +737,30 @@ button { font: inherit; cursor: pointer; }
   .book { height: min(100%, calc(100dvh - 150px)); max-width: calc(100vw - 16px); }
   .reader-footer { padding: .45rem .6rem; gap: .5rem; flex-wrap: wrap; }
 }
+
+.float-back {
+  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 14px); left: 14px; z-index: 30;
+  width: 46px; height: 46px; border-radius: 999px; border: 1px solid rgba(255,255,255,.22);
+  background: rgba(10,13,28,.72); color: #fff; font-size: 1.25rem; backdrop-filter: blur(10px);
+  box-shadow: 0 10px 30px rgba(0,0,0,.5);
+}
+.float-nav {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); z-index: 30;
+  display: flex; align-items: center; gap: .35rem;
+  padding: .4rem .55rem; border-radius: 999px;
+  background: rgba(10,13,28,.78); border: 1px solid rgba(255,255,255,.18);
+  backdrop-filter: blur(14px); box-shadow: 0 14px 40px rgba(0,0,0,.55); color: #fff;
+}
+.float-nav button {
+  min-width: 44px; height: 44px; border: 0; border-radius: 999px;
+  background: transparent; color: #fff; font-size: 1.35rem; font-weight: 700;
+}
+.float-nav button:active { background: rgba(255,255,255,.18); }
+.float-nav button:disabled { opacity: .3; }
+.float-nav span { font-weight: 800; font-size: .9rem; padding: 0 .3rem; white-space: nowrap; }
+.float-nav .float-next-ep { font-size: .85rem; background: #fff; color: #040714; padding: 0 .8rem; }
+@media (hover: none) {
+  .reader-full .float-back, .reader-full .float-nav { opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .reader-full.show-controls .float-back, .reader-full.show-controls .float-nav { opacity: 1; pointer-events: auto; }
+}

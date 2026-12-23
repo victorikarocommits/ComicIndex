@@ -205,7 +205,12 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
     openPages([...files], { save: true });
   };
 
-  const [fullPage, setFullPage] = useState(false);
+  const [fullPage, setFullPage] = useState(() => Boolean(window.ComicIndexNative) || window.innerWidth <= 760);
+  useEffect(() => {
+    if (window.ComicIndexNative) window.ComicIndexNative.fullscreen(true);
+    window.__comicBack = () => { onClose(); return true; };
+    return () => { window.__comicBack = null; window.ComicIndexNative?.fullscreen(false); };
+  }, []);
   const [showControls, setShowControls] = useState(false);
   const controlsTimer = useRef(null);
   const pokeControls = () => {
@@ -444,6 +449,14 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
             </div>
           )}
 
+          <button type="button" className="float-back" onClick={onClose} aria-label="Sair do quadrinho">←</button>
+          <nav className="float-nav" aria-label="Navegação da leitura">
+            <button type="button" onClick={() => goTo(page - step, 'prev')} disabled={page === 0} aria-label="Página anterior">‹</button>
+            <span>{page + 1} / {pages.length}</span>
+            <button type="button" onClick={() => goTo(page + step, 'next')} disabled={page >= maxPage} aria-label="Próxima página">›</button>
+            {nextEpisode && <button type="button" className="float-next-ep" onClick={nextEpisode.onClick}>Ep. {String(nextEpisode.episode).padStart(3, '0')} ▶</button>}
+            <button type="button" onClick={toggleFullscreen} aria-label="Tela cheia">⛶</button>
+          </nav>
           <footer className="reader-footer">
             <input
               type="range"
