@@ -4,49 +4,51 @@ import { loadComicFile, loadProgress, removeComicFile, saveComicFile, saveProgre
 const IMAGE_RE = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 
-async function pagesFromZip(file, onProgress) {
+async function pagesFromZip(file) {
   const { default: JSZip } = await import('jszip');
   const zip = await JSZip.loadAsync(file);
   const entries = Object.values(zip.files)
     .filter((entry) => !entry.dir && IMAGE_RE.test(entry.name) && !entry.name.includes('__MACOSX'))
     .sort((a, b) => natural(a.name, b.name));
   if (!entries.length) throw new Error('Não achei páginas (imagens) dentro desse arquivo.');
-  const pages = [];
-  for (let i = 0; i < entries.length; i += 1) {
-    const blob = await entries[i].async('blob');
-    pages.push({ name: entries[i].name, url: URL.createObjectURL(blob) });
-    onProgress?.(i + 1, entries.length);
-  }
-  return pages;
+  // Preguiçoso: só descomprime a página quando ela entra na tela, então um
+  // CBZ gigante abre na hora e não pesa na memória.
+  return entries.map((entry) => ({
+    name: entry.name,
+    url: null,
+    load: async () => URL.createObjectURL(await entry.async('blob')),
+  }));
 }
 
-async function pagesFromPdf(file, onProgress) {
+async function pagesFromPdf(file) {
   const pdfjs = await import('pdfjs-dist');
   const workerUrl = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
   const data = await file.arrayBuffer();
   const pdf = await pdfjs.getDocument({ data }).promise;
-  const pages = [];
-  for (let n = 1; n <= pdf.numPages; n += 1) {
-    const page = await pdf.getPage(n);
-    const viewport = page.getViewport({ scale: 2 });
-    const canvas = document.createElement('canvas');
-    canvas.width = viewport.width;
-    canvas.height = viewport.height;
-    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
-    pages.push({ name: `Página ${n}`, url: URL.createObjectURL(blob) });
-    onProgress?.(n, pdf.numPages);
-  }
-  return pages;
+  // Preguiçoso: renderiza só a página exibida, não o PDF inteiro de uma vez.
+  return Array.from({ length: pdf.numPages }, (_, i) => ({
+    name: `Página ${i + 1}`,
+    url: null,
+    load: async () => {
+      const page = await pdf.getPage(i + 1);
+      const viewport = page.getViewport({ scale: 2 });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+      return URL.createObjectURL(blob);
+    },
+  }));
 }
 
-async function pagesFromFiles(files, onProgress) {
+async function pagesFromFiles(files) {
   const list = [...files];
   if (list.length === 1) {
     const [file] = list;
-    if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') return pagesFromPdf(file, onProgress);
-    if (/\.(cbz|zip)$/i.test(file.name)) return pagesFromZip(file, onProgress);
+    if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') return pagesFromPdf(file);
+    if (/\.(cbz|zip)$/i.test(file.name)) return pagesFromZip(file);
   }
   const images = list.filter((f) => IMAGE_RE.test(f.name) || f.type.startsWith('image/'))
     .sort((a, b) => natural(a.name, b.name));
@@ -79,11 +81,10 @@ export default function Reader({ comic, storageId, episodeLabel, onClose, onLibr
     setStatus('loading');
     setError('');
     try {
-      const loaded = await pagesFromFiles(files, (done, total) => {
-        setProgressText(`Preparando páginas… ${done}/${total}`);
-      });
+      setProgressText('Abrindo o arquivo…');
+      const loaded = await pagesFromFiles(files);
       urlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-      urlsRef.current = loaded.map((p) => p.url);
+      urlsRef.current = loaded.map((p) => p.url).filter(Boolean);
       setPages(loaded);
       const saved = loadProgress(libraryId);
       setPage(Math.min(saved, Math.max(0, loaded.length - 1)));
@@ -166,6 +167,22 @@ export default function Reader({ comic, storageId, episodeLabel, onClose, onLibr
     setPan({ x: e.clientX - dragRef.current.x, y: e.clientY - dragRef.current.y });
   };
   const endDrag = () => { dragRef.current = null; };
+
+  useEffect(() => {
+    if (status !== 'ready') return;
+    let cancelled = false;
+    const wanted = [page - 1, page, page + 1, page + 2].filter((i) => i >= 0 && i < pages.length);
+    wanted.forEach(async (i) => {
+      const item = pages[i];
+      if (!item || item.url || !item.load) return;
+      const url = await item.load().catch(() => null);
+      if (!url) return;
+      urlsRef.current.push(url);
+      if (cancelled) return;
+      setPages((current) => current.map((p, idx) => (idx === i && !p.url ? { ...p, url } : p)));
+    });
+    return () => { cancelled = true; };
+  }, [page, pages, status]);
 
   const visiblePages = double ? pages.slice(page, page + 2) : pages.slice(page, page + 1);
 
@@ -254,9 +271,9 @@ export default function Reader({ comic, storageId, episodeLabel, onClose, onLibr
                 style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
                 onAnimationEnd={() => setFlip('')}
               >
-                {visiblePages.map((p) => (
-                  <img key={p.url} className="reader-page" src={p.url} alt={p.name} draggable={false} />
-                ))}
+                {visiblePages.map((p) => (p.url
+                  ? <img key={p.name} className="reader-page" src={p.url} alt={p.name} draggable={false} />
+                  : <div key={p.name} className="reader-page reader-page-loading"><div className="spinner" /></div>))}
               </div>
               {double && <div className="book-spine" aria-hidden="true" />}
             </div>
@@ -267,12 +284,12 @@ export default function Reader({ comic, storageId, episodeLabel, onClose, onLibr
             <div className="thumbs">
               {pages.map((p, i) => (
                 <button
-                  key={p.url}
+                  key={p.name}
                   type="button"
                   className={i >= page && i < page + step ? 'thumb active' : 'thumb'}
                   onClick={() => goTo(double ? i - (i % 2) : i)}
                 >
-                  <img src={p.url} alt="" loading="lazy" />
+                  {p.url ? <img src={p.url} alt="" loading="lazy" /> : <span className="thumb-placeholder" />}
                   <span>{i + 1}</span>
                 </button>
               ))}

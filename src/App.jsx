@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ERAS, SAGAS, loadCatalog, normalize } from './lib/catalog.js';
-import { listSavedComicIds, loadMyList, saveMyList } from './lib/library.js';
+import { listSavedComicIds, loadMyList, saveComicFile, saveMyList } from './lib/library.js';
 import Reader from './components/Reader.jsx';
 
 const VIEWS = [
@@ -163,7 +163,7 @@ const EPISODES_PER_SEASON = 12;
 export const episodeKey = (comicId, n) => `${comicId}#ep${String(n).padStart(3, '0')}`;
 const pad3 = (n) => String(n).padStart(3, '0');
 
-function Episodes({ comic, savedIds, onReadEpisode }) {
+function Episodes({ comic, savedIds, onReadEpisode, onLibraryChange }) {
   const progressMatch = /^(\d+)\s*\/\s*(\d+)$/.exec(comic.progress || '');
   const available = progressMatch ? Number(progressMatch[1]) : null;
   const totalKnown = progressMatch ? Number(progressMatch[2]) : null;
@@ -174,6 +174,33 @@ function Episodes({ comic, savedIds, onReadEpisode }) {
     return available || totalKnown || 12;
   });
   const [season, setSeason] = useState(1);
+  const [bulkFeedback, setBulkFeedback] = useState('');
+
+  const attachBulk = async (fileList) => {
+    const files = [...(fileList || [])].filter((f) => /\.(cbz|zip|pdf)$/i.test(f.name));
+    if (!files.length) { setBulkFeedback('Nenhum .cbz/.zip/.pdf selecionado.'); return; }
+    let attached = 0;
+    const skipped = [];
+    let highest = count;
+    for (const file of files) {
+      const numbers = file.name.replace(/\.[^.]+$/, '').match(/\d+/g) || [];
+      const episode = numbers.length ? Number(numbers[numbers.length - 1]) : NaN;
+      if (!episode || episode > 999 || (numbers.length === 1 && episode >= 1939)) {
+        skipped.push(file.name);
+        continue;
+      }
+      // eslint-disable-next-line no-await-in-loop
+      await saveComicFile(episodeKey(comic.id, episode), file).catch(() => null);
+      attached += 1;
+      highest = Math.max(highest, episode);
+    }
+    if (highest > count) setCount(highest);
+    onLibraryChange?.();
+    setBulkFeedback(
+      `${attached} episódio(s) anexado(s) pelo número no nome do arquivo.`
+      + (skipped.length ? ` Não reconheci o número em: ${skipped.join(', ')}.` : ''),
+    );
+  };
 
   useEffect(() => { localStorage.setItem(storageKey, String(count)); }, [count, storageKey]);
   useEffect(() => { setSeason(1); }, [comic.id]);
@@ -197,6 +224,10 @@ function Episodes({ comic, savedIds, onReadEpisode }) {
         <span className="episode-count-controls">
           <button type="button" className="reader-btn" onClick={() => setCount(Math.max(1, count - 1))} aria-label="Remover um episódio">−</button>
           <button type="button" className="reader-btn" onClick={() => setCount(count + 1)}>+ episódio</button>
+          <label className="reader-btn file-label">
+            Anexar vários de uma vez
+            <input type="file" accept=".cbz,.zip,.pdf" multiple hidden onChange={(e) => attachBulk(e.target.files)} />
+          </label>
         </span>
       </header>
 
@@ -249,6 +280,7 @@ function Episodes({ comic, savedIds, onReadEpisode }) {
           );
         })}
       </div>
+      {bulkFeedback && <p className="share-feedback">{bulkFeedback}</p>}
       <p className="detail-note">
         Cada episódio guarda o próprio arquivo no teu navegador: anexou uma vez, das próximas o
         “Continuar” abre direto no visualizador, na página onde parou. Ajusta a quantidade com
@@ -258,7 +290,7 @@ function Episodes({ comic, savedIds, onReadEpisode }) {
   );
 }
 
-function Detail({ comic, related, onBack, onOpen, onRead, onReadEpisode, saved, savedIds, inList, onToggleList }) {
+function Detail({ comic, related, onBack, onOpen, onRead, onReadEpisode, saved, savedIds, inList, onToggleList, onLibraryChange }) {
   const saga = SAGAS.find((s) => comic.sagas.includes(s.name));
   const [shared, setShared] = useState('');
   const share = async () => {
@@ -323,7 +355,7 @@ function Detail({ comic, related, onBack, onOpen, onRead, onReadEpisode, saved, 
             </p>
           </div>
         </div>
-        <Episodes comic={comic} savedIds={savedIds} onReadEpisode={onReadEpisode} />
+        <Episodes comic={comic} savedIds={savedIds} onReadEpisode={onReadEpisode} onLibraryChange={onLibraryChange} />
         {related.length > 0 && (
           <Row
             title="Mais como este"
@@ -584,6 +616,7 @@ export default function App() {
           onReadEpisode={readComic}
           saved={savedIds.has(selected.id)}
           savedIds={savedIds}
+          onLibraryChange={refreshLibrary}
           inList={myList.has(selected.id)}
           onToggleList={toggleList}
         />
