@@ -217,8 +217,9 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
     // Celular: página ocupando a tela toda. Tenta fullscreen nativo e,
     // se o navegador não deixar, usa o modo página cheia do próprio leitor.
     if (document.fullscreenElement) { document.exitFullscreen(); setFullPage(false); return; }
-    if (fullPage) { setFullPage(false); return; }
+    if (fullPage) { setFullPage(false); window.ComicIndexNative?.fullscreen(false); return; }
     setFullPage(true);
+    window.ComicIndexNative?.fullscreen(true);
     try { await rootRef.current?.requestFullscreen?.(); } catch { /* fica no modo página cheia */ }
   };
 
