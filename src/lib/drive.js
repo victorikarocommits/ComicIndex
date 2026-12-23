@@ -81,6 +81,7 @@ async function driveFetch(path) {
   const token = getDriveToken() || await connectDrive();
   const res = await fetch(`https://www.googleapis.com/drive/v3/${path}`, {
     headers: { Authorization: `Bearer ${token}` },
+    cache: 'no-store',
   });
   if (!res.ok) throw new Error(`Google Drive respondeu ${res.status}. Tenta conectar de novo.`);
   return res;
@@ -137,14 +138,17 @@ export function saveCloudComicIds(set) {
 }
 
 // Lista recursivamente os arquivos de quadrinho de uma pasta do Drive do
-// usuário (inclui subpastas), com paginação.
-export async function listDriveFolderComics(folderId, depth = 0) {
+// usuário (inclui subpastas e atalhos do Drive, que é como muita coleção
+// fica organizada), com paginação e o caminho completo de cada arquivo —
+// o nome da pasta ajuda a casar arquivos chamados só "001.cbz".
+export async function listDriveFolderComics(folderId, { depth = 0, prefix = '', onProgress } = {}) {
   const files = [];
+  const subfolders = [];
   let pageToken = '';
   do {
     const params = new URLSearchParams({
       q: `'${folderId}' in parents and trashed = false`,
-      fields: 'nextPageToken,files(id,name,mimeType,size)',
+      fields: 'nextPageToken,files(id,name,mimeType,size,shortcutDetails)',
       pageSize: '1000',
       orderBy: 'name',
     });
@@ -154,16 +158,30 @@ export async function listDriveFolderComics(folderId, depth = 0) {
     // eslint-disable-next-line no-await-in-loop
     const data = await res.json();
     for (const file of data.files || []) {
-      if (file.mimeType === 'application/vnd.google-apps.folder') {
-        if (depth < 4) {
-          // eslint-disable-next-line no-await-in-loop
-          files.push(...await listDriveFolderComics(file.id, depth + 1));
+      const isShortcut = file.mimeType === 'application/vnd.google-apps.shortcut';
+      const targetMime = file.shortcutDetails?.targetMimeType || '';
+      if (file.mimeType === 'application/vnd.google-apps.folder'
+        || (isShortcut && targetMime === 'application/vnd.google-apps.folder')) {
+        if (depth < 8) {
+          subfolders.push({
+            id: isShortcut ? file.shortcutDetails.targetId : file.id,
+            prefix: `${prefix}${file.name}/`,
+          });
         }
-      } else if (/\.(cbz|zip|pdf)$/i.test(file.name)) {
-        files.push(file);
+      } else if (/\.(cbz|zip|pdf|cbr)$/i.test(file.name)) {
+        files.push({
+          id: isShortcut && file.shortcutDetails?.targetId ? file.shortcutDetails.targetId : file.id,
+          name: file.name,
+          path: `${prefix}${file.name}`,
+          size: file.size,
+        });
       }
     }
     pageToken = data.nextPageToken || '';
   } while (pageToken);
-  return files;
+  onProgress?.(files.length);
+  const nested = await Promise.all(subfolders.map((sub) => listDriveFolderComics(sub.id, {
+    depth: depth + 1, prefix: sub.prefix, onProgress,
+  })));
+  return files.concat(...nested);
 }

@@ -115,12 +115,22 @@ function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, cloudId
 }
 
 
+const cloudSyncState = { running: false, feedback: '' };
+
 function CloudSync({ comics, onSynced }) {
   const [folderInput, setFolderInput] = useState(() => getDriveFolder());
   const [clientIdInput, setClientIdInput] = useState(() => getDriveClientId());
-  const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState('');
+  const [busy, setBusy] = useState(cloudSyncState.running);
+  const [feedback, setFeedbackState] = useState(cloudSyncState.feedback);
   const [open, setOpen] = useState(false);
+  const setFeedback = (value) => { cloudSyncState.feedback = value; setFeedbackState(value); };
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setBusy(cloudSyncState.running);
+      setFeedbackState(cloudSyncState.feedback);
+    }, 600);
+    return () => clearInterval(timer);
+  }, []);
   const cloudCount = loadCloudComicIds().size;
 
   const exportLink = () => {
@@ -162,14 +172,22 @@ function CloudSync({ comics, onSynced }) {
   const sync = async () => {
     const folderId = parseDriveFolderId(folderInput);
     if (!folderId) { setFeedback('Cola o link da pasta do teu Drive (drive.google.com/drive/folders/...).'); return; }
+    if (cloudSyncState.running) { setFeedback('Já tem uma sincronização rodando em segundo plano — pode navegar pelo site que ela continua.'); return; }
+    cloudSyncState.running = true;
     setBusy(true);
     setFeedback('');
     try {
       if (clientIdInput.trim()) setDriveClientId(clientIdInput);
       setDriveFolder(folderInput.trim());
       await connectDrive();
-      setFeedback('Lendo tua pasta no Drive…');
-      const files = await listDriveFolderComics(folderId);
+      let scanned = 0;
+      setFeedback('Lendo tua pasta no Drive em segundo plano… pode navegar pelo site, só não fecha a aba.');
+      const files = await listDriveFolderComics(folderId, {
+        onProgress: (found) => {
+          scanned += found;
+          setFeedback(`Lendo tua pasta no Drive em segundo plano… ${scanned} arquivo(s) encontrado(s) até agora. Pode navegar pelo site, só não fecha a aba.`);
+        },
+      });
       if (!files.length) {
         setFeedback('Não achei .cbz/.zip/.pdf nessa pasta (nem nas subpastas). Confere se é a pasta certa e se tu entrou com a conta dona dela.');
         return;
@@ -185,7 +203,7 @@ function CloudSync({ comics, onSynced }) {
       let linked = 0;
       const unmatched = [];
       for (const file of files) {
-        const fileTokens = new Set(normalize(file.name.replace(/\.[^.]+$/, '')).split(' '));
+        const fileTokens = new Set(normalize((file.path || file.name).replace(/\.[^.]+$/, '')).split(' '));
         let best = null;
         for (const entry of catalog) {
           const score = Math.max(
@@ -222,6 +240,7 @@ function CloudSync({ comics, onSynced }) {
     } catch (err) {
       setFeedback(String(err?.message || err));
     } finally {
+      cloudSyncState.running = false;
       setBusy(false);
     }
   };
@@ -273,6 +292,21 @@ function CloudSync({ comics, onSynced }) {
           </p>
           <div className="cloud-client-row">
             <button type="button" className="btn-ghost" onClick={exportLink}>Exportar vínculo (pra outro aparelho/pessoa)</button>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => {
+                localStorage.removeItem('comicindex:drive-files');
+                localStorage.removeItem('comicindex:cloud-comics');
+                localStorage.removeItem('comicindex:cloud-synced');
+                localStorage.removeItem('comicindex:drive-folder');
+                sessionStorage.removeItem('comicindex:drive-token');
+                onSynced?.(new Set());
+                setFeedback('Vínculos apagados deste navegador. Os arquivos continuam no teu Drive; é só sincronizar de novo quando quiser.');
+              }}
+            >
+              Apagar vínculos deste navegador
+            </button>
             <label className="btn-ghost file-label">
               Importar vínculo
               <input type="file" accept="application/json,.json" hidden onChange={(e) => importLink(e.target.files)} />
