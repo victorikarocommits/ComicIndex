@@ -332,7 +332,7 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
                   </div>
                 </div>
               )}
-              {double && <div className="book-spine" aria-hidden="true" />}
+              {double && zoom === 1 && <div className="book-spine" aria-hidden="true" />}
             </div>
             <button type="button" className="page-nav next" onClick={() => goTo(page + step, 'next')} disabled={page >= maxPage} aria-label="Próxima página">›</button>
           </div>
