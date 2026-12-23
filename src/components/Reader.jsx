@@ -65,6 +65,7 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [double, setDouble] = useState(false);
   const [flip, setFlip] = useState('');
+  const [leaf, setLeaf] = useState(null);
   const [status, setStatus] = useState('checking'); // checking | empty | loading | ready | error
   const [progressText, setProgressText] = useState('');
   const [error, setError] = useState('');
@@ -127,7 +128,10 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
     setPage((current) => {
       const target = Math.max(0, Math.min(maxPage, next));
       if (target !== current) {
-        setFlip(direction || (target > current ? 'next' : 'prev'));
+        const dir = direction || (target > current ? 'next' : 'prev');
+        setFlip(dir);
+        // Folha 3D: a página antiga gira em torno da lombada revelando a nova.
+        setLeaf({ from: current, to: target, direction: dir, key: Date.now() });
         saveProgress(libraryId, target);
       }
       return target;
@@ -218,6 +222,11 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
           <div className="reader-tools">
             <button type="button" className="reader-btn" onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))} aria-label="Diminuir zoom">−</button>
             <span className="zoom-label">{Math.round(zoom * 100)}%</span>
+            <input
+              type="range" min="0.5" max="4" step="0.05" value={zoom}
+              onChange={(e) => setZoom(Number(e.target.value))}
+              aria-label="Zoom da página" className="zoom-slider"
+            />
             <button type="button" className="reader-btn" onClick={() => setZoom((z) => Math.min(4, +(z + 0.25).toFixed(2)))} aria-label="Aumentar zoom">+</button>
             <button type="button" className="reader-btn" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}>Ajustar</button>
             <button type="button" className={`reader-btn${double ? ' active' : ''}`} onClick={() => setDouble(!double)}>
@@ -275,8 +284,6 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
           <div
             className="reader-stage"
             onWheel={(e) => {
-              if (!e.ctrlKey && !e.metaKey) return;
-              e.preventDefault();
               setZoom((z) => Math.max(0.5, Math.min(4, +(z - Math.sign(e.deltaY) * 0.15).toFixed(2))));
             }}
           >
@@ -292,7 +299,7 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
             >
               <div
                 key={page}
-                className={`book-pages flip-${flip || 'next'}`}
+                className={flip ? `book-pages flip-${flip}` : 'book-pages'}
                 style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
                 onAnimationEnd={() => setFlip('')}
               >
@@ -300,6 +307,23 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
                   ? <img key={p.name} className="reader-page" src={p.url} alt={p.name} draggable={false} />
                   : <div key={p.name} className="reader-page reader-page-loading"><div className="spinner" /></div>))}
               </div>
+              {leaf && pages[leaf.from]?.url && (
+                <div
+                  key={leaf.key}
+                  className={`leaf leaf-${leaf.direction}${double ? ' leaf-double' : ''}`}
+                  onAnimationEnd={() => setLeaf(null)}
+                  aria-hidden="true"
+                >
+                  <div className="leaf-face leaf-front">
+                    <img src={pages[leaf.from].url} alt="" draggable={false} />
+                    <span className="leaf-shade" />
+                  </div>
+                  <div className="leaf-face leaf-back">
+                    {pages[leaf.to]?.url && <img src={pages[leaf.to].url} alt="" draggable={false} />}
+                    <span className="leaf-shade" />
+                  </div>
+                </div>
+              )}
               {double && <div className="book-spine" aria-hidden="true" />}
             </div>
             <button type="button" className="page-nav next" onClick={() => goTo(page + step, 'next')} disabled={page >= maxPage} aria-label="Próxima página">›</button>

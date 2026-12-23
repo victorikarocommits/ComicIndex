@@ -536,3 +536,46 @@ button { font: inherit; cursor: pointer; }
 }
 .row-featured .row-head h2 { font-size: 1.55rem; }
 .row-featured .row-count { background: var(--green); color: #06281a; }
+
+/* Folha 3D virando, como quadrinho de verdade */
+.book { overflow: visible; }
+.leaf {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 100%;
+  transform-style: preserve-3d;
+  z-index: 6; pointer-events: none;
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.55));
+}
+.leaf-double { width: 50%; }
+.leaf-next { transform-origin: left center; animation: leaf-next 0.72s cubic-bezier(0.25, 0.6, 0.35, 1) both; }
+.leaf-double.leaf-next { left: 50%; }
+.leaf-prev { transform-origin: right center; animation: leaf-prev 0.72s cubic-bezier(0.25, 0.6, 0.35, 1) both; }
+.leaf-double.leaf-prev { left: 0; }
+@keyframes leaf-next {
+  0% { transform: perspective(1600px) rotateY(0deg); }
+  45% { transform: perspective(1600px) rotateY(-88deg) scale(1.015); }
+  100% { transform: perspective(1600px) rotateY(-180deg); opacity: 0.96; }
+}
+@keyframes leaf-prev {
+  0% { transform: perspective(1600px) rotateY(0deg); }
+  45% { transform: perspective(1600px) rotateY(88deg) scale(1.015); }
+  100% { transform: perspective(1600px) rotateY(180deg); opacity: 0.96; }
+}
+.leaf-face {
+  position: absolute; inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden; background: #111;
+}
+.leaf-face img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.leaf-back { transform: rotateY(180deg); }
+.leaf-shade {
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(0,0,0,0.42), transparent 34%, rgba(255,255,255,0.14) 58%, rgba(0,0,0,0.34));
+  animation: leaf-shade 0.72s ease both;
+}
+@keyframes leaf-shade {
+  0% { opacity: 0.25; }
+  45% { opacity: 1; }
+  100% { opacity: 0.3; }
+}
+.zoom-slider { width: 110px; accent-color: var(--blue); }
