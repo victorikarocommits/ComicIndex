@@ -579,3 +579,12 @@ button { font: inherit; cursor: pointer; }
   100% { opacity: 0.3; }
 }
 .zoom-slider { width: 110px; accent-color: var(--blue); }
+
+/* Zoom real: altura da página multiplica, imagem renderiza em resolução cheia */
+.book-pages { height: calc(min(78vh, 1200px) * var(--zoom, 1)); }
+.book-pages img { image-rendering: auto; }
+.book-pages {
+  position: absolute; left: 50%; top: 50%;
+  width: calc(100% * var(--zoom, 1));
+  height: calc(100% * var(--zoom, 1));
+}
