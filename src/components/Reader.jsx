@@ -182,8 +182,14 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
     setProgressText('Baixando o episódio da tua nuvem…');
     setError('');
     try {
-      if (!getDriveToken()) await connectDrive();
-      const file = await downloadDriveFile(driveFile);
+      // Pasta pública baixa sem login; só pede login se a ponte falhar.
+      let file;
+      try {
+        file = await downloadDriveFile(driveFile);
+      } catch {
+        if (!getDriveToken()) await connectDrive();
+        file = await downloadDriveFile(driveFile);
+      }
       setFileName(file.name);
       // save: false — o arquivo continua só na nuvem, nada fica no aparelho.
       await openPages([file], { save: false });
