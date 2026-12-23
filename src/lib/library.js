@@ -82,7 +82,7 @@ export function loadProgress(comicId) {
   return loadAllProgress().find((entry) => entry.id === comicId)?.page || 0;
 }
 
-export function saveProgress(comicId, page) {
+export function saveProgress(comicId, page, total = 0) {
   try {
     const all = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}');
     all[comicId] = { page, at: Date.now() };

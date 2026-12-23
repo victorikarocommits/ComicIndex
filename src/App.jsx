@@ -73,7 +73,27 @@ function Tile({ comic, onOpen, saved, inList, inCloud, cloudSynced }) {
   );
 }
 
-function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, cloudIds, cloudSynced, emptyNote, emptyLink, featured }) {
+function WideTile({ comic, onOpen }) {
+  const progress = loadAllProgress()
+    .filter((entry) => entry.id.split('#ep')[0] === comic.id)
+    .sort((a, b) => b.at - a.at)[0];
+  const pct = progress?.total ? Math.min(100, Math.round(((progress.page + 1) / progress.total) * 100)) : 0;
+  const left = progress?.total ? Math.max(0, progress.total - progress.page - 1) : null;
+  const ep = progress?.id.includes('#ep') ? Number(progress.id.split('#ep')[1]) : null;
+  return (
+    <a className="wide-tile" href={`/comic/${comic.slug}`} onClick={(e) => { e.preventDefault(); onOpen(comic); }}>
+      <span className="wide-art">
+        {comic.cover || comic.url ? <img src={coverSrc(comic, 800)} alt="" loading="lazy" /> : <span className="tile-fallback">{comic.title.slice(0,2).toUpperCase()}</span>}
+        {pct > 0 && <span className="wide-progress"><span style={{ width: `${pct}%` }} /></span>}
+      </span>
+      {left !== null && <span className="wide-left">Restam {left} página{left === 1 ? '' : 's'}{ep ? ` · Episódio ${String(ep).padStart(3, '0')}` : ''}</span>}
+      <span className="wide-title">{comic.brTitle || comic.title}</span>
+      <span className="wide-meta">{comic.year || ''}{comic.franchise ? ` · ${comic.franchise}` : ''}</span>
+    </a>
+  );
+}
+
+function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, cloudIds, cloudSynced, emptyNote, emptyLink, featured, wide }) {
   const trackRef = useRef(null);
   const [expanded, setExpanded] = useState(false);
   const scroll = (dir) => {
@@ -109,9 +129,9 @@ function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, cloudId
         <div className="row-wrap">
           <button type="button" className="row-arrow left" onClick={() => scroll(-1)} aria-label={`Voltar em ${title}`}>‹</button>
           <div className="row-track" ref={trackRef}>
-            {comics.map((comic) => (
-              <Tile key={comic.id} comic={comic} onOpen={onOpen} saved={savedIds.has(comic.id)} inList={myList.has(comic.id)} inCloud={cloudIds?.has(comic.id)} cloudSynced={cloudSynced} />
-            ))}
+            {comics.map((comic) => (wide
+              ? <WideTile key={comic.id} comic={comic} onOpen={onOpen} />
+              : <Tile key={comic.id} comic={comic} onOpen={onOpen} saved={savedIds.has(comic.id)} inList={myList.has(comic.id)} inCloud={cloudIds?.has(comic.id)} cloudSynced={cloudSynced} />))}
           </div>
           <button type="button" className="row-arrow right" onClick={() => scroll(1)} aria-label={`Avançar em ${title}`}>›</button>
         </div>
@@ -1015,12 +1035,30 @@ export default function App() {
         comics: sortComics(state.comics.filter((c) => c.franchise === name), 'ano-asc'),
       }));
       return [
-        ...(savedIds.size ? [{
-          key: 'biblioteca',
-          title: 'Continuar lendo',
-          subtitle: 'da tua biblioteca local',
-          comics: state.comics.filter((c) => savedIds.has(c.id)),
-        }] : []),
+        ...(() => {
+          const progress = loadAllProgress().sort((a, b) => b.at - a.at);
+          const seen = new Set();
+          const reading = [];
+          for (const entry of progress) {
+            const id = entry.id.split('#ep')[0];
+            if (seen.has(id)) continue;
+            seen.add(id);
+            const comic = state.comics.find((c) => c.id === id);
+            if (comic) reading.push(comic);
+          }
+          const library = state.comics.filter((c) => savedIds.has(c.id) && !seen.has(c.id));
+          const comics = [...reading, ...library];
+          return comics.length ? [{ key: 'biblioteca', title: 'Continuar lendo', subtitle: 'de onde tu parou', comics, wide: true }] : [];
+        })(),
+        ...(() => {
+          const mcuTitles = ['Civil War','Infinity Gauntlet','Infinity War','Secret Invasion','Thor: Ragnarok','Ragnarok','Planet Hulk','World War Hulk','Age of Ultron','Avengers: Age of Ultron','Ant-Man','Doctor Strange','Black Panther','Captain Marvel','Guardians of the Galaxy','Eternals','Shang-Chi','WandaVision','House of M','Fear Itself','Secret Wars','Kang','Loki','Hawkeye','Ms. Marvel','Moon Knight','She-Hulk','Iron Man','Captain America','Thor','The Incredible Hulk','Avengers','Black Widow','Spider-Man: Homecoming','Far From Home','No Way Home','Multiverse of Madness','Love and Thunder','Wakanda Forever','Quantumania','Secret Empire','Dark Reign','Siege','Winter Soldier','Extremis','Demon in a Bottle','Armor Wars','Infinity','Annihilation','Guardians of the Galaxy Vol. 2','Thor: The Dark World','Age of Apocalypse','Days of Future Past','Dark Phoenix','Deadpool','Wolverine','Logan','Fantastic Four','X-Men','Daredevil','The Punisher','Jessica Jones','Luke Cage','Iron Fist','The Defenders','Blade','Ghost Rider','Venom','Morbius','Kraven'];
+          const found = [];
+          for (const name of mcuTitles) {
+            const comic = state.comics.find((c) => normalize(c.title) === normalize(name) && (c.cover || c.url));
+            if (comic && !found.some((f) => f.id === comic.id)) found.push(comic);
+          }
+          return found.length ? [{ key: 'mcu', title: 'Diretamente do MCU', subtitle: 'sagas e séries que viraram filme ou série', comics: found }] : [];
+        })(),
         ...(myList.size ? [{
           key: 'minha-lista',
           title: 'Minha lista',
@@ -1068,6 +1106,7 @@ export default function App() {
         title: 'Continuar lendo',
         subtitle: 'de onde tu parou, mais recente primeiro',
         comics: [...reading, ...library],
+        wide: true,
         emptyNote: 'Nada em andamento ainda — abre um quadrinho, lê um pouco e ele aparece aqui pra continuar depois.',
       }];
     }

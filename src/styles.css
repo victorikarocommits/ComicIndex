@@ -688,3 +688,13 @@ button { font: inherit; cursor: pointer; }
 .book { touch-action: none; }
 
 .reader-btn.next-episode { background: #fff; color: #040714; font-weight: 700; }
+
+.wide-tile { flex: 0 0 340px; display: flex; flex-direction: column; gap: 0.25rem; text-decoration: none; color: inherit; }
+.wide-art { position: relative; display: block; aspect-ratio: 16/9; border-radius: 10px; overflow: hidden; background: #101736; }
+.wide-art img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; display: block; }
+.wide-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(255,255,255,.25); }
+.wide-progress span { display: block; height: 100%; background: #e50914; }
+.wide-left { color: #c8cde0; font-size: .85rem; margin-top: .35rem; }
+.wide-title { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wide-meta { color: #9aa3c0; font-size: .85rem; }
+@media (max-width: 760px) { .wide-tile { flex-basis: 78vw; } }

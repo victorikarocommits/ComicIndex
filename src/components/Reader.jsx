@@ -155,7 +155,7 @@ export default function Reader({ comic, storageId, episodeLabel, driveFile, onCl
         setPan({ x: 0, y: 0 });
         // Folha 3D: a página antiga gira em torno da lombada revelando a nova.
         setLeaf({ from: current, to: target, direction: dir, key: Date.now() });
-        saveProgress(libraryId, target);
+        saveProgress(libraryId, target, pages.length);
       }
       return target;
     });
