@@ -1,9 +1,22 @@
 # ComicIndex
 
-Site em **React** que lista os quadrinhos da **Marvel** separados por **sagas**,
-eras editoriais e **ordem de lançamento**, com busca, filtros (década,
-franquia, andamento) e o link de cada série/saga no
+Site em **React**, com visual inspirado no Disney+ (hero em destaque,
+fileiras horizontais, página de detalhe), que lista os quadrinhos da
+**Marvel** separados por **sagas**, eras editoriais e **ordem de
+lançamento**, com busca, filtros (década, franquia, andamento) e o link de
+cada série/saga no
 [Timeline Comics](https://timelinecomics.blogspot.com/p/marvel.html).
+
+## Leitor embutido
+
+Clicar num quadrinho abre a página dele dentro do próprio site. Em
+**"Ler aqui"**, o visualizador abre direto: na primeira vez você solta o
+arquivo do quadrinho (**`.cbz`**, **`.zip`**, **`.pdf`** ou imagens das
+páginas) e ele fica guardado no teu navegador (IndexedDB), ligado àquele
+título — nas próximas, abre direto no leitor, com **zoom** (botões,
+Ctrl+scroll, clique duplo, arrastar pra mover), **animação de virada de
+página**, modo 1 ou 2 páginas, miniaturas, tela cheia, atalhos de teclado
+e progresso salvo. Nenhum arquivo é enviado para servidor nenhum.
 
 ## Como os dados chegam (automático, sem cadastro manual)
 

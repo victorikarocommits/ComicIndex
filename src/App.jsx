@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ERAS, SAGAS, loadCatalog, normalize } from './lib/catalog.js';
+import { listSavedComicIds, loadMyList, saveMyList } from './lib/library.js';
+import Reader from './components/Reader.jsx';
 
 const VIEWS = [
+  { id: 'inicio', label: 'Início' },
   { id: 'lancamento', label: 'Ordem de lançamento' },
   { id: 'sagas', label: 'Sagas' },
   { id: 'franquias', label: 'Franquias' },
+  { id: 'minha-lista', label: 'Minha lista' },
   { id: 'az', label: 'A–Z' },
 ];
-
-const PAGE = 36;
 
 function sortComics(comics, sort) {
   const byTitle = (a, b) => a.title.localeCompare(b.title, 'pt-BR');
@@ -19,112 +21,184 @@ function sortComics(comics, sort) {
   return [...comics].sort(byYear);
 }
 
-function Cover({ comic, large = false }) {
+function Tile({ comic, onOpen, saved, inList }) {
   const [failed, setFailed] = useState(false);
-  if (!comic.cover || failed) {
-    return (
-      <div className={`cover cover-fallback${large ? ' cover-large' : ''}`} aria-hidden="true">
-        <span>{comic.title.replace(/^(the|a|o)\s+/i, '').slice(0, 2).toUpperCase()}</span>
-      </div>
-    );
-  }
   return (
-    <img
-      className={`cover${large ? ' cover-large' : ''}`}
-      src={comic.cover}
-      alt={`Capa de ${comic.title}`}
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-    />
-  );
-}
-
-function ComicCard({ comic, onOpen }) {
-  return (
-    <button type="button" className="card" onClick={() => onOpen(comic)}>
-      <div className="card-cover">
-        <Cover comic={comic} />
-        {comic.year && <span className="year-badge">{comic.yearApprox ? `~${comic.year}` : comic.year}</span>}
-        {comic.status === 'complete' && <span className="status-badge complete">Completo</span>}
-        {comic.status === 'ongoing' && comic.progress && <span className="status-badge ongoing">{comic.progress}</span>}
-      </div>
-      <div className="card-body">
+    <button type="button" className="tile" onClick={() => onOpen(comic)}>
+      {comic.cover && !failed ? (
+        <img src={comic.cover} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      ) : (
+        <span className="tile-fallback">{comic.title.replace(/^(the|a|o)\s+/i, '').slice(0, 2).toUpperCase()}</span>
+      )}
+      <span className="tile-shade" aria-hidden="true" />
+      <span className="tile-info">
         <strong>{comic.title}</strong>
-        {comic.brTitle && <span className="br-title">{comic.brTitle}</span>}
-        <span className="card-meta">{comic.franchise}</span>
-        {comic.sagas.length > 0 && <span className="saga-chip">{comic.sagas[0]}</span>}
-      </div>
+        <small>
+          {comic.year ? `${comic.yearApprox ? '~' : ''}${comic.year}` : 'sem ano'}
+          {comic.brTitle ? ` · ${comic.brTitle}` : ''}
+        </small>
+      </span>
+      {saved && <span className="tile-badge saved">▶ na biblioteca</span>}
+      {!saved && comic.status === 'complete' && <span className="tile-badge">Completo</span>}
+      {inList && <span className="tile-badge list">✓</span>}
     </button>
   );
 }
 
-function Section({ title, subtitle, blurb, comics, onOpen, defaultOpen = true, emptyNote, emptyLink }) {
+function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, emptyNote, emptyLink }) {
+  const trackRef = useRef(null);
   const [expanded, setExpanded] = useState(false);
-  const [open, setOpen] = useState(defaultOpen);
-  const visible = expanded ? comics : comics.slice(0, PAGE);
+  const scroll = (dir) => {
+    const el = trackRef.current;
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.85, behavior: 'smooth' });
+  };
+  if (!comics.length && !emptyNote) return null;
   return (
-    <section className="section">
-      <header className="section-head">
-        <button type="button" className="section-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
-          <span className="section-title">{title}</span>
-          {subtitle && <span className="section-range">{subtitle}</span>}
-          <span className="section-count">{comics.length}</span>
-          <span className="chevron" aria-hidden="true">{open ? '−' : '+'}</span>
-        </button>
-        {blurb && open && <p className="section-blurb">{blurb}</p>}
+    <section className="row">
+      <header className="row-head">
+        <h2>{title}</h2>
+        {subtitle && <span className="row-subtitle">{subtitle}</span>}
+        <span className="row-count">{comics.length}</span>
+        {comics.length > 6 && (
+          <button type="button" className="row-expand" onClick={() => setExpanded(!expanded)}>
+            {expanded ? 'Ver em fileira' : 'Ver todos'}
+          </button>
+        )}
       </header>
-      {open && (
-        comics.length === 0 ? (
-          <p className="empty-note">
-            {emptyNote}{' '}
-            {emptyLink && <a href={emptyLink} target="_blank" rel="noreferrer">Procurar no Timeline Comics</a>}
-          </p>
-        ) : (
-          <>
-            <div className="grid">
-              {visible.map((comic) => <ComicCard key={comic.id} comic={comic} onOpen={onOpen} />)}
-            </div>
-            {comics.length > PAGE && (
-              <button type="button" className="show-more" onClick={() => setExpanded(!expanded)}>
-                {expanded ? 'Mostrar menos' : `Mostrar todos os ${comics.length}`}
-              </button>
-            )}
-          </>
-        )
+      {blurb && <p className="row-blurb">{blurb}</p>}
+      {comics.length === 0 ? (
+        <p className="empty-note">
+          {emptyNote}{' '}
+          {emptyLink && <a href={emptyLink} target="_blank" rel="noreferrer">Procurar no Timeline Comics</a>}
+        </p>
+      ) : expanded ? (
+        <div className="tile-grid">
+          {comics.map((comic) => (
+            <Tile key={comic.id} comic={comic} onOpen={onOpen} saved={savedIds.has(comic.id)} inList={myList.has(comic.id)} />
+          ))}
+        </div>
+      ) : (
+        <div className="row-wrap">
+          <button type="button" className="row-arrow left" onClick={() => scroll(-1)} aria-label={`Voltar em ${title}`}>‹</button>
+          <div className="row-track" ref={trackRef}>
+            {comics.map((comic) => (
+              <Tile key={comic.id} comic={comic} onOpen={onOpen} saved={savedIds.has(comic.id)} inList={myList.has(comic.id)} />
+            ))}
+          </div>
+          <button type="button" className="row-arrow right" onClick={() => scroll(1)} aria-label={`Avançar em ${title}`}>›</button>
+        </div>
       )}
     </section>
   );
 }
 
-function DetailModal({ comic, onClose }) {
+function Hero({ featured, onOpen, onRead }) {
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    if (paused || featured.length < 2) return undefined;
+    const timer = setInterval(() => setIndex((i) => (i + 1) % featured.length), 7000);
+    return () => clearInterval(timer);
+  }, [paused, featured.length]);
 
-  if (!comic) return null;
+  if (!featured.length) return null;
+  const comic = featured[index % featured.length];
+  const saga = SAGAS.find((s) => comic.sagas.includes(s.name));
+
   return (
-    <div className="modal-backdrop" onClick={onClose} role="presentation">
-      <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={comic.title}>
-        <button type="button" className="modal-close" onClick={onClose} aria-label="Fechar">×</button>
-        <Cover comic={comic} large />
-        <div className="modal-body">
-          <h2>{comic.title}</h2>
-          {comic.brTitle && <p className="modal-br">No Brasil: <strong>{comic.brTitle}</strong></p>}
-          <dl className="modal-meta">
-            <div><dt>Lançamento</dt><dd>{comic.year ? `${comic.yearApprox ? 'por volta de ' : ''}${comic.year}` : 'sem ano no índice'}</dd></div>
-            <div><dt>Era</dt><dd>{comic.era.name} ({comic.era.range})</dd></div>
-            <div><dt>Franquia</dt><dd>{comic.franchise}</dd></div>
-            <div><dt>Andamento no Timeline</dt><dd>{comic.progress || 'não informado'}</dd></div>
-            {comic.sagas.length > 0 && <div><dt>Saga</dt><dd>{comic.sagas.join(' · ')}</dd></div>}
-          </dl>
-          <a className="open-link" href={comic.url} target="_blank" rel="noreferrer">
-            Abrir no Timeline Comics ↗
-          </a>
-          <p className="modal-note">O link leva ao post da série/saga no Timeline Comics, onde ficam as edições em ordem de leitura.</p>
+    <section
+      className="hero"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
+      <div className="hero-backdrop" key={comic.id}>
+        {comic.cover && <img src={comic.cover} alt="" referrerPolicy="no-referrer" />}
+      </div>
+      <div className="hero-gradient" aria-hidden="true" />
+      <div className="hero-content" key={`content-${comic.id}`}>
+        <p className="hero-kicker">{saga ? `Saga · ${saga.year}` : 'Marvel Comics'}</p>
+        <h1>{saga ? saga.name : comic.title}</h1>
+        <p className="hero-meta">
+          {comic.title}
+          {comic.year ? ` · ${comic.year}` : ''}
+          {comic.brTitle ? ` · ${comic.brTitle}` : ''}
+          {comic.progress ? ` · ${comic.progress}` : ''}
+        </p>
+        {saga?.blurb && <p className="hero-blurb">{saga.blurb}</p>}
+        <div className="hero-actions">
+          <button type="button" className="btn-primary big" onClick={() => onRead(comic)}>▶ Ler aqui</button>
+          <button type="button" className="btn-ghost big" onClick={() => onOpen(comic)}>Detalhes</button>
         </div>
+      </div>
+      <div className="hero-dots" role="tablist" aria-label="Destaques">
+        {featured.map((item, i) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={i === index}
+            aria-label={item.title}
+            className={i === index ? 'dot active' : 'dot'}
+            onClick={() => setIndex(i)}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Detail({ comic, related, onBack, onOpen, onRead, saved, inList, onToggleList }) {
+  const saga = SAGAS.find((s) => comic.sagas.includes(s.name));
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [comic.id]);
+  return (
+    <div className="detail">
+      <div className="detail-backdrop">
+        {comic.cover && <img src={comic.cover} alt="" referrerPolicy="no-referrer" />}
+        <div className="hero-gradient" aria-hidden="true" />
+      </div>
+      <div className="detail-inner">
+        <button type="button" className="btn-ghost" onClick={onBack}>← Voltar</button>
+        <div className="detail-main">
+          {comic.cover
+            ? <img className="detail-poster" src={comic.cover} alt={`Capa de ${comic.title}`} referrerPolicy="no-referrer" />
+            : <div className="detail-poster tile-fallback">{comic.title.slice(0, 2).toUpperCase()}</div>}
+          <div className="detail-info">
+            <p className="hero-kicker">{comic.franchise}{saga ? ` · ${saga.name}` : ''}</p>
+            <h1>{comic.title}</h1>
+            {comic.brTitle && <p className="detail-br">No Brasil: <strong>{comic.brTitle}</strong></p>}
+            <p className="hero-meta">
+              {comic.year ? `Lançamento ${comic.yearApprox ? 'por volta de ' : ''}${comic.year}` : 'Sem ano no índice'}
+              {` · ${comic.era.name} (${comic.era.range})`}
+              {comic.progress ? ` · ${comic.progress} no Timeline` : ''}
+            </p>
+            {saga?.blurb && <p className="hero-blurb">{saga.blurb}</p>}
+            <div className="hero-actions">
+              <button type="button" className="btn-primary big" onClick={() => onRead(comic)}>
+                ▶ {saved ? 'Continuar lendo aqui' : 'Ler aqui'}
+              </button>
+              <button type="button" className="btn-ghost big" onClick={() => onToggleList(comic.id)}>
+                {inList ? '✓ Na minha lista' : '+ Minha lista'}
+              </button>
+              <a className="btn-ghost big" href={comic.url} target="_blank" rel="noreferrer">
+                Abrir no Timeline Comics ↗
+              </a>
+            </div>
+            <p className="detail-note">
+              {saved
+                ? 'O arquivo desse quadrinho já está na tua biblioteca local — o “Ler aqui” abre direto no visualizador.'
+                : 'No “Ler aqui” você solta o arquivo do quadrinho (.cbz, .zip, .pdf ou imagens) uma vez; ele fica guardado no teu navegador e depois abre direto no visualizador, com zoom e virada de página.'}
+            </p>
+          </div>
+        </div>
+        {related.length > 0 && (
+          <Row
+            title="Mais como este"
+            comics={related}
+            onOpen={onOpen}
+            savedIds={new Set()}
+            myList={new Set()}
+          />
+        )}
       </div>
     </div>
   );
@@ -132,13 +206,17 @@ function DetailModal({ comic, onClose }) {
 
 export default function App() {
   const [state, setState] = useState({ loading: true, comics: [], source: '', updatedAt: '', error: '' });
-  const [view, setView] = useState('lancamento');
+  const [view, setView] = useState('inicio');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
   const [decade, setDecade] = useState('all');
   const [franchise, setFranchise] = useState('all');
   const [sort, setSort] = useState('ano-asc');
   const [selected, setSelected] = useState(null);
+  const [reading, setReading] = useState(null);
+  const [savedIds, setSavedIds] = useState(new Set());
+  const [myList, setMyList] = useState(() => loadMyList());
+  const [scrolled, setScrolled] = useState(false);
 
   const load = () => {
     setState((s) => ({ ...s, loading: true, error: '' }));
@@ -148,11 +226,38 @@ export default function App() {
   };
 
   useEffect(load, []);
+  useEffect(() => { listSavedComicIds().then(setSavedIds); }, []);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const refreshLibrary = () => listSavedComicIds().then(setSavedIds);
+
+  const toggleList = (id) => {
+    setMyList((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      saveMyList(next);
+      return next;
+    });
+  };
 
   const franchises = useMemo(() => {
     const counts = new Map();
     for (const comic of state.comics) counts.set(comic.franchise, (counts.get(comic.franchise) || 0) + 1);
     return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [state.comics]);
+
+  const featured = useMemo(() => {
+    const picks = ['Civil War', 'Secret Wars', 'House of M', 'Infinity Gauntlet', 'Age of Apocalypse', 'Avengers Vs. X-Men', 'Secret Invasion', 'Fear Itself'];
+    const found = [];
+    for (const name of picks) {
+      const comic = state.comics.find((c) => c.cover && normalize(c.title) === normalize(name));
+      if (comic && !found.some((f) => f.id === comic.id)) found.push(comic);
+    }
+    return found.slice(0, 6);
   }, [state.comics]);
 
   const filtered = useMemo(() => {
@@ -170,7 +275,48 @@ export default function App() {
     });
   }, [state.comics, query, status, decade, franchise]);
 
-  const sections = useMemo(() => {
+  const rows = useMemo(() => {
+    const searching = Boolean(query) || status !== 'all' || decade !== 'all' || franchise !== 'all';
+    if (searching) {
+      return [{ key: 'busca', title: 'Resultados', comics: sortComics(filtered, sort) }];
+    }
+    if (view === 'inicio') {
+      const complete = sortComics(state.comics.filter((c) => c.status === 'complete' && c.cover), 'ano-desc').slice(0, 40);
+      const classics = sortComics(state.comics.filter((c) => c.year && c.year < 1990 && c.cover), 'ano-asc');
+      const sagaRows = SAGAS
+        .map((saga) => ({
+          key: `saga-${saga.name}`,
+          title: saga.name,
+          subtitle: `${saga.original} · ${saga.year}`,
+          blurb: saga.blurb,
+          comics: sortComics(state.comics.filter((c) => c.sagas.includes(saga.name)), 'ano-asc'),
+        }))
+        .filter((row) => row.comics.length >= 3)
+        .slice(-8)
+        .reverse();
+      const franchiseRows = franchises.slice(0, 5).map(([name]) => ({
+        key: `fr-${name}`,
+        title: name,
+        comics: sortComics(state.comics.filter((c) => c.franchise === name), 'ano-asc'),
+      }));
+      return [
+        ...(savedIds.size ? [{
+          key: 'biblioteca',
+          title: 'Continuar lendo',
+          subtitle: 'da tua biblioteca local',
+          comics: state.comics.filter((c) => savedIds.has(c.id)),
+        }] : []),
+        ...(myList.size ? [{
+          key: 'minha-lista',
+          title: 'Minha lista',
+          comics: state.comics.filter((c) => myList.has(c.id)),
+        }] : []),
+        { key: 'completos', title: 'Completos no Timeline', comics: complete },
+        { key: 'classicos', title: 'Clássicos (antes de 1990)', comics: classics },
+        ...sagaRows,
+        ...franchiseRows,
+      ].filter((row) => row.comics.length);
+    }
     if (view === 'sagas') {
       const sagas = sort === 'ano-desc' ? [...SAGAS].reverse() : SAGAS;
       return sagas.map((saga) => ({
@@ -181,16 +327,22 @@ export default function App() {
         comics: sortComics(filtered.filter((c) => c.sagas.includes(saga.name)), sort === 'az' || sort === 'za' ? sort : 'ano-asc'),
         emptyNote: 'Ainda sem entrada própria no índice do Timeline Comics.',
         emptyLink: `https://timelinecomics.blogspot.com/search?q=${encodeURIComponent(saga.original)}`,
-      })).filter((section) => !query || section.comics.length > 0 || normalize(section.title).includes(normalize(query)));
+      }));
     }
     if (view === 'franquias') {
-      return franchises
-        .map(([name]) => ({
-          key: name,
-          title: name,
-          comics: sortComics(filtered.filter((c) => c.franchise === name), sort),
-        }))
-        .filter((section) => section.comics.length > 0);
+      return franchises.map(([name]) => ({
+        key: name,
+        title: name,
+        comics: sortComics(filtered.filter((c) => c.franchise === name), sort),
+      })).filter((row) => row.comics.length);
+    }
+    if (view === 'minha-lista') {
+      return [{
+        key: 'minha-lista',
+        title: 'Minha lista',
+        comics: sortComics(filtered.filter((c) => myList.has(c.id)), sort),
+        emptyNote: 'Nada por aqui ainda — abre um quadrinho e toca em “+ Minha lista”.',
+      }];
     }
     if (view === 'az') {
       const groups = new Map();
@@ -203,73 +355,74 @@ export default function App() {
       return [...groups.entries()].map(([letter, comics]) => ({ key: letter, title: letter, comics }));
     }
     const eras = sort === 'ano-desc' ? [...ERAS].reverse() : ERAS;
-    return eras
-      .map((era) => ({
-        key: era.id,
-        title: era.name,
-        subtitle: era.range,
-        blurb: era.blurb,
-        comics: sortComics(filtered.filter((c) => c.era.id === era.id), sort),
-      }))
-      .filter((section) => section.comics.length > 0);
-  }, [view, filtered, franchises, sort, query]);
+    return eras.map((era) => ({
+      key: era.id,
+      title: era.name,
+      subtitle: era.range,
+      blurb: era.blurb,
+      comics: sortComics(filtered.filter((c) => c.era.id === era.id), sort),
+    })).filter((row) => row.comics.length);
+  }, [view, filtered, franchises, sort, query, status, decade, franchise, state.comics, savedIds, myList]);
 
-  const stats = useMemo(() => {
-    const years = state.comics.map((c) => c.year).filter(Boolean);
-    return {
-      total: state.comics.length,
-      complete: state.comics.filter((c) => c.status === 'complete').length,
-      sagas: SAGAS.filter((saga) => state.comics.some((c) => c.sagas.includes(saga.name))).length,
-      from: years.length ? Math.min(...years) : null,
-      to: years.length ? Math.max(...years) : null,
-    };
-  }, [state.comics]);
+  const related = useMemo(() => {
+    if (!selected) return [];
+    return sortComics(
+      state.comics.filter((c) => c.id !== selected.id
+        && (c.franchise === selected.franchise || c.sagas.some((s) => selected.sagas.includes(s)))),
+      'ano-asc',
+    ).slice(0, 24);
+  }, [selected, state.comics]);
+
+  const openComic = (comic) => setSelected(comic);
+  const readComic = (comic) => setReading(comic);
 
   return (
     <div className="app">
-      <header className="hero">
-        <div className="hero-inner">
-          <p className="kicker">Marvel Comics · índice completo</p>
-          <h1>COMIC<span>INDEX</span></h1>
-          <p className="hero-sub">
-            Todos os quadrinhos da Marvel do índice do{' '}
-            <a href="https://timelinecomics.blogspot.com/p/marvel.html" target="_blank" rel="noreferrer">Timeline Comics</a>,
-            separados por <strong>sagas</strong>, eras e <strong>ordem de lançamento</strong> — atualizado
-            automaticamente pela API, sem cadastro manual.
-          </p>
-          {!state.loading && !state.error && (
-            <div className="stats">
-              <span><strong>{stats.total}</strong> séries e sagas</span>
-              <span><strong>{stats.from}–{stats.to}</strong> de lançamento</span>
-              <span><strong>{stats.sagas}</strong> grandes sagas com link</span>
-              <span><strong>{stats.complete}</strong> completas no Timeline</span>
-            </div>
-          )}
+      <header className={`topnav${scrolled || selected ? ' solid' : ''}`}>
+        <button type="button" className="logo" onClick={() => { setSelected(null); setView('inicio'); }}>
+          COMIC<span>INDEX</span>
+        </button>
+        <nav className="topnav-links" aria-label="Seções">
+          {VIEWS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={view === item.id && !selected ? 'nav-link active' : 'nav-link'}
+              onClick={() => { setSelected(null); setView(item.id); }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+        <div className="topnav-search">
+          <input
+            type="search"
+            placeholder="Buscar título, saga, ano…"
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); setSelected(null); }}
+            aria-label="Buscar quadrinhos"
+          />
         </div>
       </header>
 
-      <div className="toolbar">
-        <div className="toolbar-inner">
-          <nav className="tabs" aria-label="Modo de visualização">
-            {VIEWS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={view === item.id ? 'tab active' : 'tab'}
-                onClick={() => setView(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
-          <div className="filters">
-            <input
-              type="search"
-              placeholder="Buscar título, saga, ano… (ex.: Guerra Civil, 1984)"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              aria-label="Buscar quadrinhos"
-            />
+      {selected ? (
+        <Detail
+          comic={selected}
+          related={related}
+          onBack={() => setSelected(null)}
+          onOpen={openComic}
+          onRead={readComic}
+          saved={savedIds.has(selected.id)}
+          inList={myList.has(selected.id)}
+          onToggleList={toggleList}
+        />
+      ) : (
+        <>
+          {view === 'inicio' && !query && !state.loading && (
+            <Hero featured={featured} onOpen={openComic} onRead={readComic} />
+          )}
+
+          <div className={`filters-bar${view === 'inicio' && !query ? ' overlap' : ''}`}>
             <select value={decade} onChange={(e) => setDecade(e.target.value)} aria-label="Década">
               <option value="all">Todas as décadas</option>
               {[1930, 1940, 1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020].map((d) => (
@@ -294,54 +447,57 @@ export default function App() {
               <option value="az">Título A–Z</option>
               <option value="za">Título Z–A</option>
             </select>
+            {!state.loading && !state.error && (
+              <span className="result-count">{filtered.length} de {state.comics.length} entradas</span>
+            )}
           </div>
-          {!state.loading && !state.error && (
-            <p className="result-count">
-              {filtered.length} de {state.comics.length} entradas
-              {query && <> para “{query}”</>}
-              {view === 'sagas' && ' · nas sagas, cada seção traz a série principal e os tie-ins que o Timeline indexou'}
-            </p>
-          )}
-        </div>
-      </div>
 
-      <main className="content">
-        {state.loading && (
-          <div className="loading">
-            <div className="spinner" aria-hidden="true" />
-            <p>Lendo o índice Marvel do Timeline Comics…</p>
-          </div>
-        )}
-        {state.error && (
-          <div className="error-box">
-            <h2>Não consegui carregar o catálogo</h2>
-            <p>{state.error}</p>
-            <button type="button" className="show-more" onClick={load}>Tentar de novo</button>
-          </div>
-        )}
-        {!state.loading && !state.error && sections.length === 0 && (
-          <div className="error-box">
-            <h2>Nada encontrado</h2>
-            <p>Tenta outro termo ou limpa os filtros.</p>
-            <button
-              type="button"
-              className="show-more"
-              onClick={() => { setQuery(''); setStatus('all'); setDecade('all'); setFranchise('all'); }}
-            >
-              Limpar filtros
-            </button>
-          </div>
-        )}
-        {sections.map((section) => (
-          <Section key={`${view}-${section.key}`} {...section} onOpen={setSelected} />
-        ))}
-      </main>
+          <main className="content">
+            {state.loading && (
+              <div className="loading">
+                <div className="spinner" aria-hidden="true" />
+                <p>Lendo o índice Marvel do Timeline Comics…</p>
+              </div>
+            )}
+            {state.error && (
+              <div className="error-box">
+                <h2>Não consegui carregar o catálogo</h2>
+                <p>{state.error}</p>
+                <button type="button" className="btn-primary" onClick={load}>Tentar de novo</button>
+              </div>
+            )}
+            {!state.loading && !state.error && rows.every((r) => !r.comics.length && !r.emptyNote) && (
+              <div className="error-box">
+                <h2>Nada encontrado</h2>
+                <p>Tenta outro termo ou limpa os filtros.</p>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => { setQuery(''); setStatus('all'); setDecade('all'); setFranchise('all'); }}
+                >
+                  Limpar filtros
+                </button>
+              </div>
+            )}
+            {rows.map((row) => (
+              <Row
+                key={`${view}-${row.key}`}
+                {...row}
+                onOpen={openComic}
+                savedIds={savedIds}
+                myList={myList}
+              />
+            ))}
+          </main>
+        </>
+      )}
 
       <footer className="footer">
         <p>
-          ComicIndex é um projeto de fã, sem afiliação com a Marvel. Capas, títulos e links vêm do{' '}
-          <a href="https://timelinecomics.blogspot.com/p/marvel.html" target="_blank" rel="noreferrer">Timeline Comics</a>{' '}
-          e são lidos automaticamente via <code>/api/comics</code> (índice Marvel + feed do Blogger).
+          ComicIndex é um projeto de fã, sem afiliação com a Marvel ou a Disney. Capas, títulos e links
+          vêm do <a href="https://timelinecomics.blogspot.com/p/marvel.html" target="_blank" rel="noreferrer">Timeline Comics</a>,
+          lidos automaticamente via <code>/api/comics</code>. Os arquivos que você abre no leitor ficam
+          só no teu navegador.
           {state.updatedAt && <> Última leitura: {new Date(state.updatedAt).toLocaleString('pt-BR')}.</>}
         </p>
         <p>
@@ -352,7 +508,13 @@ export default function App() {
         </p>
       </footer>
 
-      <DetailModal comic={selected} onClose={() => setSelected(null)} />
+      {reading && (
+        <Reader
+          comic={reading}
+          onClose={() => setReading(null)}
+          onLibraryChange={refreshLibrary}
+        />
+      )}
     </div>
   );
 }
