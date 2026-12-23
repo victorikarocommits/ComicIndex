@@ -67,7 +67,7 @@ function Tile({ comic, onOpen, saved, inList, inCloud, cloudSynced }) {
   );
 }
 
-function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, cloudIds, cloudSynced, emptyNote, emptyLink }) {
+function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, cloudIds, cloudSynced, emptyNote, emptyLink, featured }) {
   const trackRef = useRef(null);
   const [expanded, setExpanded] = useState(false);
   const scroll = (dir) => {
@@ -76,7 +76,7 @@ function Row({ title, subtitle, blurb, comics, onOpen, savedIds, myList, cloudId
   };
   if (!comics.length && !emptyNote) return null;
   return (
-    <section className="row">
+    <section className={featured ? 'row row-featured' : 'row'}>
       <header className="row-head">
         <h2>{title}</h2>
         {subtitle && <span className="row-subtitle">{subtitle}</span>}
@@ -760,6 +760,13 @@ export default function App() {
         comics: sortComics(state.comics.filter((c) => c.franchise === name), 'ano-asc'),
       }));
       return [
+        ...(cloudIds.size ? [{
+          key: 'disponivel-comicindex',
+          title: '☁ Disponível no ComicIndex',
+          subtitle: 'da tua nuvem, prontos pra ler aqui',
+          featured: true,
+          comics: sortComics(state.comics.filter((c) => cloudIds.has(c.id)), 'az'),
+        }] : []),
         ...(savedIds.size ? [{
           key: 'biblioteca',
           title: 'Continuar lendo',
@@ -822,7 +829,7 @@ export default function App() {
       blurb: era.blurb,
       comics: sortComics(filtered.filter((c) => c.era.id === era.id), sort),
     })).filter((row) => row.comics.length);
-  }, [view, filtered, franchises, sort, query, status, decade, franchise, state.comics, savedIds, myList]);
+  }, [view, filtered, franchises, sort, query, status, decade, franchise, state.comics, savedIds, myList, cloudIds]);
 
   const related = useMemo(() => {
     if (!selected) return [];

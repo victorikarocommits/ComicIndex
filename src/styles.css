@@ -525,3 +525,14 @@ button { font: inherit; cursor: pointer; }
 }
 .detail-tag.cloud { background: var(--green); color: #06281a; border-color: var(--green); }
 .detail-tag.timeline { background: rgba(37, 42, 61, 0.92); color: #c9d4f2; }
+
+/* Seção em destaque: Disponível no ComicIndex */
+.row-featured {
+  background: linear-gradient(135deg, rgba(47, 191, 113, 0.16), rgba(0, 99, 229, 0.14) 55%, rgba(26, 29, 41, 0.65));
+  border: 1px solid rgba(47, 191, 113, 0.45);
+  border-radius: 1rem;
+  padding: 1.1rem 1.1rem 0.4rem;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38);
+}
+.row-featured .row-head h2 { font-size: 1.55rem; }
+.row-featured .row-count { background: var(--green); color: #06281a; }
